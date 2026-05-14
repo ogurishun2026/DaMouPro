@@ -1,0 +1,105 @@
+# Unreal Engine 5 .gitignore
+
+# ============================================
+# Build artifacts (不传)
+# ============================================
+Binaries/
+Intermediate/
+DerivedDataCache/
+LocalBuilds/
+
+# UE Editor generated (不传)
+Saved/
+
+# Visual Studio files (IDE 生成，不传)
+.vs/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.vcxproj
+*.vcxproj.filters
+*.vcxproj.user
+
+# Rider IDE files
+.idea/
+*.iml
+
+# ============================================
+# 游戏内容 (美术资源，不传)
+# ============================================
+# 注意：git 负豁免规则的陷阱——如果父目录被 ignore，里面的 ! 不生效。
+# 所以用 /* 通配父目录的子项，再选择性豁免 Input/。
+ContentCollections/
+RuntimePro/DaMouFinalFantasy/Content/*
+!RuntimePro/DaMouFinalFantasy/Content/Input/
+!RuntimePro/DaMouFinalFantasy/Content/Blueprints/
+
+# UE 项目自己的构建目录
+RuntimePro/DaMouFinalFantasy/Binaries/
+RuntimePro/DaMouFinalFantasy/Intermediate/
+RuntimePro/DaMouFinalFantasy/Saved/
+
+# 插件 build 残留（被重命名成 .old 没被 Intermediate/ 规则覆盖）
+**/Intermediate.old/
+**/Binaries.old/
+
+# Windows 误产生的文件 / 崩溃 dump
+NUL
+*.stackdump
+
+# ============================================
+# 第三方库和引擎 (如果有人克隆应该自己获取)
+# ============================================
+Engine/Intermediate/
+
+# ============================================
+# 系统文件
+# ============================================
+.DS_Store
+Thumbs.db
+*.log
+
+# Perforce
+P4IGNORE
+
+# ============================================
+# 需要保留的文件 (! 开头)
+# ============================================
+# 项目文件需要保留
+!*.uproject
+!*.sln
+
+# .claude 目录需要保留 (skills, settings)
+!.claude/
+
+# clang-tidy hook 脚本不跟踪 (本地工具)
+.claude/clang-tidy-hook.js
+
+# .codex 目录 (机器本地配置)
+.codex/
+
+# ============================================
+# 第三方仓库 (克隆到 third_party/，不跟踪)
+# ============================================
+third_party/
+
+# ============================================
+# ai-harness / MemPalace 本地产物
+# ============================================
+harness-workspace/.mempalace_local/
+harness-workspace/mempalace-github-code/.venv/
+harness-workspace/mempalace-github-code/**/__pycache__/
+**/.mempalace_local/
+
+# 环境变量文件 (含 API Key)
+.env
+.env.local
+*.env.local
+
+# .gitignore 和 .gitattributes 需要保留
+!.gitignore
+!.gitattributes
+
+# CLAUDE.md 需要保留
+!CLAUDE.md
