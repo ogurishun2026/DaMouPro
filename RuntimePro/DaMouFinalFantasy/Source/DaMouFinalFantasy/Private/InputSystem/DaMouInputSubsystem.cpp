@@ -2,12 +2,11 @@
 
 #include "InputSystem/DaMouInputSubsystem.h"
 #include "InputSystem/DaMouInputConfig.h"
+#include "DaMouLog.h"
 #include "EnhancedInputSubsystems.h"
 #include "InputMappingContext.h"
 #include "InputCoreTypes.h"
 #include "Engine/LocalPlayer.h"
-
-DEFINE_LOG_CATEGORY_STATIC(LogDaMouInput, Log, All);
 
 //-----------------------------------------------------------------------------
 // Subsystem lifecycle
