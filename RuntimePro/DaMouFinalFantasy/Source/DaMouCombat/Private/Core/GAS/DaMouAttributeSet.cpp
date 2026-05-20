@@ -2,6 +2,7 @@
 
 #include "Core/GAS/DaMouAttributeSet.h"
 #include "Foundation/DaMouLog.h"
+#include "GameplayEffectExtension.h"
 #include "Net/UnrealNetwork.h"
 
 UDaMouAttributeSet::UDaMouAttributeSet()
@@ -38,6 +39,29 @@ void UDaMouAttributeSet::PreAttributeChange(const FGameplayAttribute& Attribute,
 	{
 		// 攻击/防御不允许负值
 		NewValue = FMath::Max(NewValue, 0.f);
+	}
+}
+
+void UDaMouAttributeSet::PostGameplayEffectExecute(const FGameplayEffectModCallbackData& Data)
+{
+	Super::PostGameplayEffectExecute(Data);
+
+	// ADR-0014 §7：Meta Attribute → 真实属性的转换桥。
+	// Execution AddOutputModifier 把伤害累加到 IncomingDamage；这里读出 → 扣 Health → 归零。
+	if (Data.EvaluatedData.Attribute == GetIncomingDamageAttribute())
+	{
+		const float LocalDamage = GetIncomingDamage();
+		SetIncomingDamage(0.f);  // 先归零，防止累积或被其他逻辑读到旧值
+
+		if (LocalDamage > 0.f)
+		{
+			const float OldHealth = GetHealth();
+			// SetHealth 走 PreAttributeChange，自动 clamp 到 [0, MaxHealth]
+			SetHealth(OldHealth - LocalDamage);
+			UE_LOG(LogDaMouDamage, Log,
+				TEXT("Damage applied: %.1f, Health %.1f -> %.1f"),
+				LocalDamage, OldHealth, GetHealth());
+		}
 	}
 }
 
