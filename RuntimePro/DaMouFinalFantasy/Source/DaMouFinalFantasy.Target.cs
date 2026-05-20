@@ -11,6 +11,7 @@ public class DaMouFinalFantasyTarget : TargetRules
 		DefaultBuildSettings = BuildSettingsVersion.V6;
 		IncludeOrderVersion = EngineIncludeOrderVersion.Unreal5_7;
 		ExtraModuleNames.Add("DaMouCore");
+		ExtraModuleNames.Add("DaMouCombat");
 		ExtraModuleNames.Add("DaMouFinalFantasy");
 	}
 }

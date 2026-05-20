@@ -18,7 +18,11 @@ public class DaMouFinalFantasyTests : ModuleRules
 			"Engine",
 			"InputCore",
 			"EnhancedInput",
+			"GameplayAbilities",
+			"GameplayTags",
+			"GameplayTasks",
 			"DaMouCore",
+			"DaMouCombat",
 			"DaMouFinalFantasy"
 		});
 

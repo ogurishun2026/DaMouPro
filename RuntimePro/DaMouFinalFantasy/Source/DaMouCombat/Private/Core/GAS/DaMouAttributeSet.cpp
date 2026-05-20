@@ -1,0 +1,72 @@
+// Copyright DaMouFinalFantasy. All Rights Reserved.
+
+#include "Core/GAS/DaMouAttributeSet.h"
+#include "Foundation/DaMouLog.h"
+#include "Net/UnrealNetwork.h"
+
+UDaMouAttributeSet::UDaMouAttributeSet()
+{
+	// 默认初始值。最终值由 GE/DataTable 注入；这里只保证 NewObject 时
+	// 不出现 0 血或 nan。
+	InitHealth(100.f);
+	InitMaxHealth(100.f);
+	InitAttackPower(10.f);
+	InitDefense(0.f);
+}
+
+void UDaMouAttributeSet::PreAttributeChange(const FGameplayAttribute& Attribute, float& NewValue)
+{
+	Super::PreAttributeChange(Attribute, NewValue);
+
+	if (Attribute == GetHealthAttribute())
+	{
+		const float Clamped = FMath::Clamp(NewValue, 0.f, GetMaxHealth());
+		if (!FMath::IsNearlyEqual(Clamped, NewValue))
+		{
+			UE_LOG(LogDaMouDamage, Verbose,
+				TEXT("Health clamped %f -> %f (Max=%f)"), NewValue, Clamped, GetMaxHealth());
+		}
+		NewValue = Clamped;
+	}
+	else if (Attribute == GetMaxHealthAttribute())
+	{
+		// MaxHealth 不允许 ≤ 0
+		NewValue = FMath::Max(NewValue, 1.f);
+	}
+	else if (Attribute == GetAttackPowerAttribute() ||
+	         Attribute == GetDefenseAttribute())
+	{
+		// 攻击/防御不允许负值
+		NewValue = FMath::Max(NewValue, 0.f);
+	}
+}
+
+void UDaMouAttributeSet::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+
+	DOREPLIFETIME_CONDITION_NOTIFY(UDaMouAttributeSet, Health,      COND_None, REPNOTIFY_Always);
+	DOREPLIFETIME_CONDITION_NOTIFY(UDaMouAttributeSet, MaxHealth,   COND_None, REPNOTIFY_Always);
+	DOREPLIFETIME_CONDITION_NOTIFY(UDaMouAttributeSet, AttackPower, COND_None, REPNOTIFY_Always);
+	DOREPLIFETIME_CONDITION_NOTIFY(UDaMouAttributeSet, Defense,     COND_None, REPNOTIFY_Always);
+}
+
+void UDaMouAttributeSet::OnRep_Health(const FGameplayAttributeData& Old)
+{
+	GAMEPLAYATTRIBUTE_REPNOTIFY(UDaMouAttributeSet, Health, Old);
+}
+
+void UDaMouAttributeSet::OnRep_MaxHealth(const FGameplayAttributeData& Old)
+{
+	GAMEPLAYATTRIBUTE_REPNOTIFY(UDaMouAttributeSet, MaxHealth, Old);
+}
+
+void UDaMouAttributeSet::OnRep_AttackPower(const FGameplayAttributeData& Old)
+{
+	GAMEPLAYATTRIBUTE_REPNOTIFY(UDaMouAttributeSet, AttackPower, Old);
+}
+
+void UDaMouAttributeSet::OnRep_Defense(const FGameplayAttributeData& Old)
+{
+	GAMEPLAYATTRIBUTE_REPNOTIFY(UDaMouAttributeSet, Defense, Old);
+}
