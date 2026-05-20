@@ -25,7 +25,7 @@
  * 引擎在 GameInstance 创建时通过反射自动发现并实例化所有派生类。
  */
 UCLASS()
-class DAMOUFINALFANTASY_API UDaMouCoreSubsystem : public UGameInstanceSubsystem
+class DAMOUCORE_API UDaMouCoreSubsystem : public UGameInstanceSubsystem
 {
 	GENERATED_BODY()
 

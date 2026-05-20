@@ -4,7 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Subsystems/LocalPlayerSubsystem.h"
-#include "InputSystem/EInputContextType.h"
+#include "Core/Input/EInputContextType.h"
 #include "DaMouInputSubsystem.generated.h"
 
 class UDaMouInputConfig;
@@ -26,7 +26,7 @@ enum class EInputDevice : uint8
  *   1. 完全脱离 UObject，单元测试可直接 new。
  *   2. Subsystem 只做"注入 + 广播"，业务逻辑可在无引擎上下文下测试。
  */
-struct DAMOUFINALFANTASY_API FDaMouInputDeviceTracker
+struct DAMOUCORE_API FDaMouInputDeviceTracker
 {
 	EInputDevice CurrentDevice = EInputDevice::Unknown;
 
@@ -68,7 +68,7 @@ DECLARE_MULTICAST_DELEGATE_TwoParams(
  * Scope: 每个 ULocalPlayer 一个实例（单机项目即单玩家）。
  */
 UCLASS()
-class DAMOUFINALFANTASY_API UDaMouInputSubsystem : public ULocalPlayerSubsystem
+class DAMOUCORE_API UDaMouInputSubsystem : public ULocalPlayerSubsystem
 {
 	GENERATED_BODY()
 

@@ -1,7 +1,7 @@
 // Copyright DaMouFinalFantasy. All Rights Reserved.
 
-#include "GameInstance/DaMouCoreSubsystem.h"
-#include "DaMouLog.h"
+#include "Core/DaMouCoreSubsystem.h"
+#include "Foundation/DaMouLog.h"
 
 void UDaMouCoreSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {

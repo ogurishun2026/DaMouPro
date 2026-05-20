@@ -4,8 +4,8 @@
 #include "Misc/AutomationTest.h"
 #include "Engine/Engine.h"
 #include "Engine/LocalPlayer.h"
-#include "InputSystem/DaMouInputSubsystem.h"
-#include "InputSystem/EInputContextType.h"
+#include "Core/Input/DaMouInputSubsystem.h"
+#include "Core/Input/EInputContextType.h"
 
 // 无 #if WITH_AUTOMATION_TESTS guard：本模块只挂在 Editor target
 // （见 ue-tests-macro-guard-trap，UE 5.7 该宏会被引擎头文件覆盖为 0）。

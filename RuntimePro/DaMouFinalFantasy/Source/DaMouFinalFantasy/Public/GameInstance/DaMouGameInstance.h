@@ -6,15 +6,15 @@
 #include "Engine/GameInstance.h"
 #include "DaMouGameInstance.generated.h"
 
+class UGameAppFacade;
+
 /**
  * 项目主 GameInstance。跨 World 持久（PIE / 切关卡都同一实例）。
  *
- * 职责：
- *   - 承载 GameInstanceSubsystem（SaveSystem / TimeSystem / 全局事件总线等）
+ * 职责（ADR-0011 / ADR-0012）：
+ *   - 承载 GameInstanceSubsystem（SaveSystem / TimeSystem 等 — 引擎自动注册）
+ *   - 持有 6 个 Facade（手动 NewObject，UPROPERTY 防 GC）
  *   - 提供项目级初始化/关闭钩子
- *
- * 注意此类**故意保持最小**：不直接管理状态，只是 Subsystem 宿主。
- * 状态管理通过派生 UGameInstanceSubsystem 实现（见 UDaMouCoreSubsystem 范例）。
  *
  * 配置：DefaultEngine.ini 的 [/Script/EngineSettings.GameMapsSettings]
  *   GameInstanceClass=/Script/DaMouFinalFantasy.DaMouGameInstance
@@ -27,4 +27,12 @@ class DAMOUFINALFANTASY_API UDaMouGameInstance : public UGameInstance
 public:
 	virtual void Init() override;
 	virtual void Shutdown() override;
+
+	/** 应用级 Facade 入口；蓝图可调 */
+	UFUNCTION(BlueprintCallable, Category = "DaMou|Facade")
+	UGameAppFacade* GetGameAppFacade() const { return GameAppFacade; }
+
+private:
+	UPROPERTY()
+	TObjectPtr<UGameAppFacade> GameAppFacade = nullptr;
 };

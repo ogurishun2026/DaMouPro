@@ -1,8 +1,8 @@
 // Copyright DaMouFinalFantasy. All Rights Reserved.
 
-#include "InputSystem/DaMouInputSubsystem.h"
-#include "InputSystem/DaMouInputConfig.h"
-#include "DaMouLog.h"
+#include "Core/Input/DaMouInputSubsystem.h"
+#include "Core/Input/DaMouInputConfig.h"
+#include "Foundation/DaMouLog.h"
 #include "EnhancedInputSubsystems.h"
 #include "InputMappingContext.h"
 #include "InputCoreTypes.h"

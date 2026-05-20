@@ -2,9 +2,9 @@
 
 #include "CoreMinimal.h"
 #include "Misc/AutomationTest.h"
-#include "InputSystem/DaMouInputConfig.h"
-#include "InputSystem/DaMouInputSubsystem.h"
-#include "InputSystem/EInputContextType.h"
+#include "Core/Input/DaMouInputConfig.h"
+#include "Core/Input/DaMouInputSubsystem.h"
+#include "Core/Input/EInputContextType.h"
 #include "InputMappingContext.h"
 #include "InputAction.h"
 #include "InputCoreTypes.h"

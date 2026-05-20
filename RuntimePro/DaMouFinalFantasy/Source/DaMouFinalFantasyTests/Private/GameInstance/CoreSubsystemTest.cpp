@@ -5,7 +5,7 @@
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "GameInstance/DaMouGameInstance.h"
-#include "GameInstance/DaMouCoreSubsystem.h"
+#include "Core/DaMouCoreSubsystem.h"
 
 // 无 #if WITH_AUTOMATION_TESTS guard：本模块只挂 Editor target
 // （见 ue-tests-macro-guard-trap memory）

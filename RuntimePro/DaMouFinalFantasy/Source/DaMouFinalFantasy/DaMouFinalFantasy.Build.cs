@@ -14,7 +14,8 @@ public class DaMouFinalFantasy : ModuleRules
 			"CoreUObject",
 			"Engine",
 			"InputCore",
-			"EnhancedInput"
+			"EnhancedInput",
+			"DaMouCore"
 		});
 
 		PrivateDependencyModuleNames.AddRange(new string[] { });

@@ -44,6 +44,10 @@ RuntimePro/DaMouFinalFantasy/Saved/
 **/Intermediate.old/
 **/Binaries.old/
 
+# 迁移/重构期间的本地备份（旧文件移过来当回退安全网）
+_migration_backup/
+_stray_files_backup/
+
 # Windows 误产生的文件 / 崩溃 dump
 NUL
 *.stackdump

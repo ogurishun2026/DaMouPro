@@ -1,6 +1,6 @@
 // Copyright DaMouFinalFantasy. All Rights Reserved.
 
-#include "InputSystem/DaMouInputConfig.h"
+#include "Core/Input/DaMouInputConfig.h"
 #include "InputMappingContext.h"
 #include "InputAction.h"
 

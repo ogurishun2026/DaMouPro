@@ -4,7 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
-#include "InputSystem/EInputContextType.h"
+#include "Core/Input/EInputContextType.h"
 #include "DaMouInputConfig.generated.h"
 
 class UInputMappingContext;
@@ -38,7 +38,7 @@ struct FDaMouInputContextEntry
  * 在 DefaultGame.ini 或 PlayerController 里引用它。
  */
 UCLASS(BlueprintType)
-class DAMOUFINALFANTASY_API UDaMouInputConfig : public UPrimaryDataAsset
+class DAMOUCORE_API UDaMouInputConfig : public UPrimaryDataAsset
 {
 	GENERATED_BODY()
 

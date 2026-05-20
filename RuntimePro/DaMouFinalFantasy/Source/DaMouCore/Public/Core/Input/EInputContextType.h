@@ -2,7 +2,6 @@
 
 #pragma once
 
-#include "CoreMinimal.h"
 #include "EInputContextType.generated.h"
 
 UENUM(BlueprintType)

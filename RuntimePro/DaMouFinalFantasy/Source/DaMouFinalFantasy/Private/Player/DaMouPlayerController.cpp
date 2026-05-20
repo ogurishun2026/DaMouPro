@@ -1,8 +1,8 @@
 // Copyright DaMouFinalFantasy. All Rights Reserved.
 
 #include "Player/DaMouPlayerController.h"
-#include "InputSystem/DaMouInputConfig.h"
-#include "InputSystem/DaMouInputSubsystem.h"
+#include "Core/Input/DaMouInputConfig.h"
+#include "Core/Input/DaMouInputSubsystem.h"
 #include "Engine/LocalPlayer.h"
 #include "InputKeyEventArgs.h"
 

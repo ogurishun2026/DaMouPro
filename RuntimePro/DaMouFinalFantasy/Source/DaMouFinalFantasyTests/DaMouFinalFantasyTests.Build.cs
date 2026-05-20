@@ -18,6 +18,7 @@ public class DaMouFinalFantasyTests : ModuleRules
 			"Engine",
 			"InputCore",
 			"EnhancedInput",
+			"DaMouCore",
 			"DaMouFinalFantasy"
 		});
 

@@ -10,6 +10,7 @@ public class DaMouFinalFantasyTarget : TargetRules
 		Type = TargetType.Game;
 		DefaultBuildSettings = BuildSettingsVersion.V6;
 		IncludeOrderVersion = EngineIncludeOrderVersion.Unreal5_7;
+		ExtraModuleNames.Add("DaMouCore");
 		ExtraModuleNames.Add("DaMouFinalFantasy");
 	}
 }
