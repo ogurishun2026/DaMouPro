@@ -1,0 +1,83 @@
+// Copyright DaMouFinalFantasy. All Rights Reserved.
+
+#pragma once
+
+#include "CoreMinimal.h"
+
+/**
+ * 伤害类型（ADR-0007）。后续 Story-002 暴击 / Story-003 弹反扩展时用。
+ */
+UENUM()
+enum class EDaMouDamageType : uint8
+{
+	Physical,
+	Parry,
+	Critical,
+};
+
+/**
+ * 伤害请求 — 纯数据，调用方填，伤害计算函数读。
+ *
+ * 设计原则（ADR-0007）：
+ *   - 无状态：所有上下文由调用方传入
+ *   - 纯数据：值类型，无 UObject 反射
+ *   - 与 GAS 解耦：DamageCalc 不依赖 ASC / GE Spec
+ */
+struct DAMOUCOMBAT_API FDaMouDamageRequest
+{
+	float AttackPower = 0.f;
+	float DefenseStat = 0.f;
+	EDaMouDamageType Type = EDaMouDamageType::Physical;
+};
+
+/**
+ * 伤害结果 — 计算函数返回。携带最终伤害 + 中间量便于审计/HUD 显示。
+ */
+struct DAMOUCOMBAT_API FDaMouDamageResult
+{
+	float FinalDamage = 0.f;
+	float BaseDamage = 0.f;          // 防御减免后的基础伤害（无暴击/弹反加成）
+	float DefenseMultiplier = 1.f;   // [0.1, 1.0]
+	EDaMouDamageType Type = EDaMouDamageType::Physical;
+	bool bIsCritical = false;
+	bool bIsParry = false;
+};
+
+/**
+ * 纯函数伤害计算（ADR-0007 Foundation 层，无 GAS 依赖）。
+ *
+ * 当前提供：
+ *   - CalculateBaseDamage：防御衰减公式
+ *
+ * 后续 Story 扩展：
+ *   - CalculateWithCrit（Story-002）
+ *   - CalculateParryDamage（Story-003）
+ *   - ClampDamageBoundaries（Story-004）
+ */
+namespace DaMouDamageCalc
+{
+	/**
+	 * 防御衰减公式（ADR-0007 §Decision）：
+	 *
+	 *   multiplier = 1 - Defense / (Defense + 100)
+	 *   multiplier = max(0.1, multiplier)   // 减免上限 90%
+	 *   damage = AttackPower * multiplier
+	 *
+	 * 边界：
+	 *   - Defense < 0 视为 0（防御不能负贡献）
+	 *   - AttackPower < 0 视为 0
+	 *   - Defense 极大值：multiplier 渐近 0，被 clamp 到 0.1
+	 *
+	 * 验证：
+	 *   Def=0    → mul=1.0    → 100% damage
+	 *   Def=100  → mul=0.5    → 50% damage
+	 *   Def=1000 → mul=0.0909 → clamp 0.1 → 10% damage
+	 */
+	DAMOUCOMBAT_API float CalculateBaseDamage(float AttackPower, float DefenseStat);
+
+	/** 计算防御乘数（独立暴露便于测试/UI 显示防御百分比） */
+	DAMOUCOMBAT_API float CalculateDefenseMultiplier(float DefenseStat);
+
+	/** struct 形式：业务侧用 FDaMouDamageRequest → FDaMouDamageResult */
+	DAMOUCOMBAT_API FDaMouDamageResult Calculate(const FDaMouDamageRequest& Request);
+}
