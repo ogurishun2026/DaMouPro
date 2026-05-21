@@ -63,4 +63,18 @@ protected:
 	 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "DaMou|Damage", meta = (ClampMin = "0.0"))
 	float BaseDamage = 50.f;
+
+	/**
+	 * 攻击动画蒙太奇（占位，可空）。
+	 *
+	 * 当前阶段：无 SkeletalMesh / AnimBP 资产；本字段允许蓝图派生类绑 Montage，
+	 * Activate 时如果非空走 UAbilityTask_PlayMontageAndWait 异步播放，单测路径
+	 * Montage 为空直接跳过不影响伤害链路。
+	 *
+	 * 未来设计层接入：BP_Ability_LightAttack 绑 AM_Player_LightAttack；
+	 * Montage 的 AnimNotify 触发判定窗口由 AbilityTask_WaitGameplayEvent 接管
+	 * （ADR-0014 §3 "帧判定走 C++ + AnimNotify"）。
+	 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "DaMou|Animation")
+	TObjectPtr<class UAnimMontage> MontageToPlay = nullptr;
 };

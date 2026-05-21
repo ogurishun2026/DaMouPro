@@ -28,4 +28,11 @@ namespace DaMouCombatTags
 	 * UDaMouDamageExecution 读出后作为伤害公式的 AttackPower 入参。
 	 */
 	DAMOUCOMBAT_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Damage_Base);
+
+	/**
+	 * GameplayCue.Damage.Hit — 受击表现（粒子/音效/相机抖动）触发点。
+	 * 当前阶段无 Cue 蓝图资产；ASC->ExecuteGameplayCue 走全局 Cue handler
+	 * 路径（UDaMouCombatCueHandler），未来美术资产到位后直接挂蓝图 Cue Notify。
+	 */
+	DAMOUCOMBAT_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(GameplayCue_Damage_Hit);
 }

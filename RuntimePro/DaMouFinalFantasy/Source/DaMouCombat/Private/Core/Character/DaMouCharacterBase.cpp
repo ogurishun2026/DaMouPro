@@ -5,6 +5,7 @@
 #include "Foundation/DaMouLog.h"
 #include "AbilitySystemComponent.h"
 #include "GameplayAbilitySpec.h"
+#include "GameplayCueInterface.h"
 
 ADaMouCharacterBase::ADaMouCharacterBase()
 {
@@ -31,6 +32,24 @@ ADaMouCharacterBase::ADaMouCharacterBase()
 UAbilitySystemComponent* ADaMouCharacterBase::GetAbilitySystemComponent() const
 {
 	return AbilitySystem;
+}
+
+void ADaMouCharacterBase::HandleGameplayCue(
+	UObject* /*Self*/,
+	FGameplayTag GameplayCueTag,
+	EGameplayCueEvent::Type EventType,
+	const FGameplayCueParameters& Parameters)
+{
+	// 占位接收：当前阶段无蓝图 Cue Notify 资产，C++ 这边 UE_LOG + 记录最后接收
+	// 的 Tag 供单测断言。未来美术资产到位后，蓝图 Cue Notify 会接管表现，
+	// 本 handler 仍可保留做 telemetry / debug 用途。
+	LastReceivedCueTag = GameplayCueTag;
+	++ReceivedCueCount;
+
+	UE_LOG(LogDaMouCombat, Verbose,
+		TEXT("%s: GameplayCue %s event=%d (instigator=%s)"),
+		*GetName(), *GameplayCueTag.ToString(), (int32)EventType,
+		Parameters.Instigator.IsValid() ? *Parameters.Instigator->GetName() : TEXT("null"));
 }
 
 void ADaMouCharacterBase::BeginPlay()

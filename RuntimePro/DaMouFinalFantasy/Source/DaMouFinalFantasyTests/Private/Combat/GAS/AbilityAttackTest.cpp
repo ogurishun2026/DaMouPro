@@ -132,6 +132,7 @@ namespace DaMouAbilityAttackTests
 //   AC-3 EndAbility_ClearsActiveState   — apply 后 Spec 不在 Active 列表
 //   AC-4 NoTarget_DoesNotApplyDamage    — EventData 无 Target，Health 不变
 //   AC-5 MissingSetByCaller_DoesNotApply — DamageExecution 直接 ApplySpec 不传 SetByCaller，Health 不变
+//   AC-6 TriggersGameplayCueOnTarget    — Target 通过 IGameplayCueInterface 收到 GameplayCue.Damage.Hit
 //-----------------------------------------------------------------------------
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FDaMouAbilityAttackTest,
@@ -209,6 +210,23 @@ bool FDaMouAbilityAttackTest::RunTest(const FString& Parameters)
 
 		TestEqual(TEXT("AC-5 缺 SetByCaller → Health 100 不变"),
 			H.TargetSet->GetHealth(), 100.f, 0.01f);
+		H.Teardown();
+	}
+
+	// AC-6: TryActivate 后 Target 收到 GameplayCue.Damage.Hit（IGameplayCueInterface 路径）
+	{
+		FAbilityHarness H;
+		if (!TestTrue(TEXT("AC-6 harness setup"), H.Setup(/*Def=*/0.f, /*Hp=*/100.f))) { return false; }
+
+		// 前置：Cue 计数应为 0
+		TestEqual(TEXT("AC-6 Setup 后 ReceivedCueCount=0"), H.Target->GetReceivedCueCount(), 0);
+
+		H.TryActivateAttack();
+
+		TestTrue(TEXT("AC-6 触发后 ReceivedCueCount > 0"),
+			H.Target->GetReceivedCueCount() > 0);
+		TestTrue(TEXT("AC-6 LastReceivedCueTag == GameplayCue.Damage.Hit"),
+			H.Target->GetLastReceivedCueTag() == DaMouCombatTags::GameplayCue_Damage_Hit);
 		H.Teardown();
 	}
 
