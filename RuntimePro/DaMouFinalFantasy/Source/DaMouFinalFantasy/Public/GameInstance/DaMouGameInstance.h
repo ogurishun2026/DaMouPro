@@ -8,6 +8,7 @@
 
 class UGameAppFacade;
 class UCombatFacade;
+class UChapterFacade;
 
 /**
  * 项目主 GameInstance。跨 World 持久（PIE / 切关卡都同一实例）。
@@ -37,10 +38,17 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "DaMou|Facade")
 	UCombatFacade* GetCombatFacade() const { return CombatFacade; }
 
+	/** 章节生命周期 Facade 入口（ADR-0011 §DaMouWorld + ADR-0012 §8） */
+	UFUNCTION(BlueprintCallable, Category = "DaMou|Facade")
+	UChapterFacade* GetChapterFacade() const { return ChapterFacade; }
+
 private:
 	UPROPERTY()
 	TObjectPtr<UGameAppFacade> GameAppFacade = nullptr;
 
 	UPROPERTY()
 	TObjectPtr<UCombatFacade> CombatFacade = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<UChapterFacade> ChapterFacade = nullptr;
 };

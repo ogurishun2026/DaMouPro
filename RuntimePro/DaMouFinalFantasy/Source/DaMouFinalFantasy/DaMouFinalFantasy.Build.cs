@@ -19,7 +19,8 @@ public class DaMouFinalFantasy : ModuleRules
 			"GameplayTags",
 			"GameplayTasks",
 			"DaMouCore",
-			"DaMouCombat"
+			"DaMouCombat",
+			"DaMouWorld"
 		});
 
 		PrivateDependencyModuleNames.AddRange(new string[] { });
