@@ -9,6 +9,7 @@
 class UGameAppFacade;
 class UCombatFacade;
 class UChapterFacade;
+class UDaMouSaveFacade;
 
 /**
  * 项目主 GameInstance。跨 World 持久（PIE / 切关卡都同一实例）。
@@ -42,6 +43,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "DaMou|Facade")
 	UChapterFacade* GetChapterFacade() const { return ChapterFacade; }
 
+	/** 存档系统 Facade 入口（ADR-0014 §Negative + ADR-0012 §8） */
+	UFUNCTION(BlueprintCallable, Category = "DaMou|Facade")
+	UDaMouSaveFacade* GetSaveFacade() const { return SaveFacade; }
+
 private:
 	UPROPERTY()
 	TObjectPtr<UGameAppFacade> GameAppFacade = nullptr;
@@ -51,4 +56,7 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UChapterFacade> ChapterFacade = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<UDaMouSaveFacade> SaveFacade = nullptr;
 };

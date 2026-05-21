@@ -4,6 +4,7 @@
 #include "Foundation/DaMouLog.h"
 #include "Feature/Facade/CombatFacade.h"
 #include "Feature/Facade/ChapterFacade.h"
+#include "Feature/Facade/DaMouSaveFacade.h"
 #include "Feature/Facade/GameAppFacade.h"
 
 void UDaMouGameInstance::Init()
@@ -29,11 +30,23 @@ void UDaMouGameInstance::Init()
 	{
 		ChapterFacade->Initialize();
 	}
+
+	SaveFacade = NewObject<UDaMouSaveFacade>(this);
+	if (SaveFacade)
+	{
+		SaveFacade->Initialize();
+	}
 }
 
 void UDaMouGameInstance::Shutdown()
 {
 	UE_LOG(LogDaMou, Log, TEXT("DaMouGameInstance::Shutdown"));
+
+	if (SaveFacade)
+	{
+		SaveFacade->Shutdown();
+		SaveFacade = nullptr;
+	}
 
 	if (ChapterFacade)
 	{
