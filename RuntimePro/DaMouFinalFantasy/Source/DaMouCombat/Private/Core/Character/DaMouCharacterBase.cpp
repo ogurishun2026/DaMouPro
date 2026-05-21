@@ -33,6 +33,14 @@ void ADaMouCharacterBase::BeginPlay()
 		return;
 	}
 
+	// AttributeSet 作为 Character 的 default subobject 不会自动注册到 ASC 的
+	// SpawnedAttributes 列表，必须显式挂上，否则 GE 修改属性时 ASC 找不到目标，
+	// 整个 PostGameplayEffectExecute 路径不会被触发。
+	if (AttributeSet)
+	{
+		AbilitySystem->AddAttributeSetSubobject(AttributeSet.Get());
+	}
+
 	// OwnerActor==AvatarActor==self：ADR-0014 §Open Items 阶段决策。
 	AbilitySystem->InitAbilityActorInfo(this, this);
 

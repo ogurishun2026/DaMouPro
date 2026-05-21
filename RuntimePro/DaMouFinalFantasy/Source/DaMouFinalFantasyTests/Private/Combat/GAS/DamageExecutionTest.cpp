@@ -2,14 +2,18 @@
 
 #include "CoreMinimal.h"
 #include "Misc/AutomationTest.h"
+#include "AbilitySystemBlueprintLibrary.h"
 #include "AbilitySystemComponent.h"
 #include "AttributeSet.h"
 #include "GameplayEffect.h"
 #include "GameplayEffectTypes.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
+#include "Core/Character/DaMouCharacterBase.h"
+#include "Core/Character/DaMouEnemyCharacter.h"
 #include "Core/GAS/DaMouAttributeSet.h"
 #include "Core/GAS/Calculations/DaMouDamageExecution.h"
+#include "Foundation/DaMouCombatTags.h"
 #include "Combat/GAS/DamageExecutionTest.h"
 
 // 无 #if WITH_AUTOMATION_TESTS guard：本模块只挂 Editor target
@@ -26,27 +30,27 @@ UDaMouTestDamageGE::UDaMouTestDamageGE()
 
 namespace DaMouDamageExecutionTests
 {
-	/** Source/Target 双 ASC 测试 harness。
+	/** Source/Target 双 Character + 双 ASC 测试 harness。
 	 *
-	 *  GAS 在 commandlet 模式跑 Execution 需要的最小环境：
-	 *    1. transient UWorld（ASC RegisterComponent 走 ensure(MyOwnerWorld)）
-	 *    2. World->SpawnActor 给 ASC 一个真实 Actor owner
-	 *    3. ASC->RegisterComponent 触发 OnRegister → 分配 AbilityActorInfo
-	 *    4. InitAbilityActorInfo(Owner, Avatar) 串接 OwnerActor/AvatarActor
-	 *    5. GE 用 TSubclassOf + MakeOutgoingSpec（GAS 标准模式），不 NewObject<UGameplayEffect>
+	 *  v2 改造（SetByCaller 路径）：
+	 *    - 用 ADaMouCharacterBase 派生实体替代裸 AActor + 手挂 ASC，验证真实
+	 *      Character 生命周期（CDO 子对象 / BeginPlay InitAbilityActorInfo / GiveAbility 链路）
+	 *    - 伤害值由 ApplyDamage 通过 SetByCaller(Damage.Base) 注入，DamageExecution
+	 *      不再 capture Source.AttackPower
 	 *
-	 *  这是 GAS 单元测试在无 PIE 场景下的标准 harness 模板。 */
+	 *  必须显式 DispatchBeginPlay：transient World 不会自动跑 BeginPlay，需要
+	 *  手动触发以确保 InitAbilityActorInfo 走完。 */
 	struct FDamageHarness
 	{
 		UWorld*                   World = nullptr;
-		AActor*                   SourceActor = nullptr;
-		AActor*                   TargetActor = nullptr;
+		ADaMouEnemyCharacter*     SourceActor = nullptr;  // 用 Enemy 派生类即可：Source 在本测试只是 Spec 发起方，无业务身份
+		ADaMouEnemyCharacter*     TargetActor = nullptr;
 		UAbilitySystemComponent*  SourceASC = nullptr;
 		UAbilitySystemComponent*  TargetASC = nullptr;
 		UDaMouAttributeSet*       SourceSet = nullptr;
 		UDaMouAttributeSet*       TargetSet = nullptr;
 
-		bool Setup(float SrcAttack, float TgtDefense, float TgtHealth = 100.f)
+		bool Setup(float TgtDefense, float TgtHealth = 100.f)
 		{
 			World = UWorld::CreateWorld(EWorldType::Game, /*bInformEngineOfWorld=*/false);
 			if (!World) { return false; }
@@ -54,21 +58,24 @@ namespace DaMouDamageExecutionTests
 			FActorSpawnParameters Params;
 			Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
-			SourceActor = World->SpawnActor<AActor>(AActor::StaticClass(), Params);
-			SourceASC   = NewObject<UAbilitySystemComponent>(SourceActor);
-			SourceASC->RegisterComponent();
-			// AttributeSet Outer 必须是 Actor（UAttributeSet::GetOwningActor 走 CastChecked<AActor>(GetOuter())）
-			SourceSet   = NewObject<UDaMouAttributeSet>(SourceActor);
-			SourceASC->AddAttributeSetSubobject<UDaMouAttributeSet>(SourceSet);
-			SourceASC->InitAbilityActorInfo(SourceActor, SourceActor);
-			SourceSet->InitAttackPower(SrcAttack);
+			// 两端都 Spawn EnemyCharacter（非 Abstract）：CharacterBase 是 Abstract，
+			// 不能直接 SpawnActor。Player 在 Game 壳模块，本测试不引入跨模块依赖。
+			SourceActor = World->SpawnActor<ADaMouEnemyCharacter>(ADaMouEnemyCharacter::StaticClass(), Params);
+			TargetActor = World->SpawnActor<ADaMouEnemyCharacter>(ADaMouEnemyCharacter::StaticClass(), Params);
+			if (!SourceActor || !TargetActor) { return false; }
 
-			TargetActor = World->SpawnActor<AActor>(AActor::StaticClass(), Params);
-			TargetASC   = NewObject<UAbilitySystemComponent>(TargetActor);
-			TargetASC->RegisterComponent();
-			TargetSet   = NewObject<UDaMouAttributeSet>(TargetActor);
-			TargetASC->AddAttributeSetSubobject<UDaMouAttributeSet>(TargetSet);
-			TargetASC->InitAbilityActorInfo(TargetActor, TargetActor);
+			// transient World 不自动跑 BeginPlay；手动触发以走 InitAbilityActorInfo。
+			SourceActor->DispatchBeginPlay();
+			TargetActor->DispatchBeginPlay();
+
+			SourceASC = SourceActor->GetAbilitySystemComponent();
+			TargetASC = TargetActor->GetAbilitySystemComponent();
+			SourceSet = SourceActor->GetAttributeSet();
+			TargetSet = TargetActor->GetAttributeSet();
+			if (!SourceASC || !TargetASC || !SourceSet || !TargetSet) { return false; }
+
+			// AttributeSet 构造函数默认 Health=100/Max=100/Atk=10/Def=0；
+			// 这里按测试场景覆盖 Target 端 Defense + Health。
 			TargetSet->InitDefense(TgtDefense);
 			TargetSet->InitMaxHealth(TgtHealth);
 			TargetSet->InitHealth(TgtHealth);
@@ -84,16 +91,18 @@ namespace DaMouDamageExecutionTests
 			}
 		}
 
-		/** GAS 标准用法：传 GE class，让 ASC 内部用 CDO 构造 Spec。 */
-		void ApplyDamage()
+		/** GAS 标准用法 + SetByCaller 注入本次伤害 base 值。 */
+		void ApplyDamage(float BaseDamageValue)
 		{
 			FGameplayEffectContextHandle Ctx = SourceASC->MakeEffectContext();
 			FGameplayEffectSpecHandle SpecHandle = SourceASC->MakeOutgoingSpec(
 				UDaMouTestDamageGE::StaticClass(), /*Level=*/1.f, Ctx);
-			if (SpecHandle.IsValid())
-			{
-				SourceASC->ApplyGameplayEffectSpecToTarget(*SpecHandle.Data.Get(), TargetASC);
-			}
+			if (!SpecHandle.IsValid()) { return; }
+
+			UAbilitySystemBlueprintLibrary::AssignTagSetByCallerMagnitude(
+				SpecHandle, DaMouCombatTags::Damage_Base, BaseDamageValue);
+
+			SourceASC->ApplyGameplayEffectSpecToTarget(*SpecHandle.Data.Get(), TargetASC);
 		}
 	};
 }
@@ -117,8 +126,8 @@ bool FDaMouDamageExecutionTest::RunTest(const FString& Parameters)
 	// AC-1: 防御为 0，全额伤害
 	{
 		FDamageHarness H;
-		if (!TestTrue(TEXT("AC-1 harness setup"), H.Setup(/*Atk=*/50.f, /*Def=*/0.f, /*Hp=*/100.f))) { return false; }
-		H.ApplyDamage();
+		if (!TestTrue(TEXT("AC-1 harness setup"), H.Setup(/*Def=*/0.f, /*Hp=*/100.f))) { return false; }
+		H.ApplyDamage(/*BaseDamage=*/50.f);
 
 		TestEqual(TEXT("AC-1 Defense=0  → Health 100->50"),
 			H.TargetSet->GetHealth(), 50.f, 0.01f);
@@ -130,8 +139,8 @@ bool FDaMouDamageExecutionTest::RunTest(const FString& Parameters)
 	// AC-2: 防御 = 100，乘数 0.5，扣 25
 	{
 		FDamageHarness H;
-		if (!TestTrue(TEXT("AC-2 harness setup"), H.Setup(/*Atk=*/50.f, /*Def=*/100.f, /*Hp=*/100.f))) { return false; }
-		H.ApplyDamage();
+		if (!TestTrue(TEXT("AC-2 harness setup"), H.Setup(/*Def=*/100.f, /*Hp=*/100.f))) { return false; }
+		H.ApplyDamage(/*BaseDamage=*/50.f);
 
 		TestEqual(TEXT("AC-2 Defense=100 → Health 100->75"),
 			H.TargetSet->GetHealth(), 75.f, 0.01f);
@@ -141,8 +150,8 @@ bool FDaMouDamageExecutionTest::RunTest(const FString& Parameters)
 	// AC-3: 大伤害 clamp 到 0，不出现负血
 	{
 		FDamageHarness H;
-		if (!TestTrue(TEXT("AC-3 harness setup"), H.Setup(/*Atk=*/200.f, /*Def=*/0.f, /*Hp=*/100.f))) { return false; }
-		H.ApplyDamage();
+		if (!TestTrue(TEXT("AC-3 harness setup"), H.Setup(/*Def=*/0.f, /*Hp=*/100.f))) { return false; }
+		H.ApplyDamage(/*BaseDamage=*/200.f);
 
 		TestEqual(TEXT("AC-3 大伤害 → Health clamp 到 0"),
 			H.TargetSet->GetHealth(), 0.f, 0.01f);
@@ -152,15 +161,15 @@ bool FDaMouDamageExecutionTest::RunTest(const FString& Parameters)
 	// AC-4: 连续两次施加，每次扣减独立、IncomingDamage 不残留
 	{
 		FDamageHarness H;
-		if (!TestTrue(TEXT("AC-4 harness setup"), H.Setup(/*Atk=*/50.f, /*Def=*/0.f, /*Hp=*/100.f))) { return false; }
+		if (!TestTrue(TEXT("AC-4 harness setup"), H.Setup(/*Def=*/0.f, /*Hp=*/100.f))) { return false; }
 
-		H.ApplyDamage();
+		H.ApplyDamage(/*BaseDamage=*/50.f);
 		TestEqual(TEXT("AC-4 第一次后 Health=50"),
 			H.TargetSet->GetHealth(), 50.f, 0.01f);
 		TestEqual(TEXT("AC-4 第一次后 IncomingDamage=0"),
 			H.TargetSet->GetIncomingDamage(), 0.f);
 
-		H.ApplyDamage();
+		H.ApplyDamage(/*BaseDamage=*/50.f);
 		TestEqual(TEXT("AC-4 第二次后 Health=0（独立扣 50，无累积残留）"),
 			H.TargetSet->GetHealth(), 0.f, 0.01f);
 		TestEqual(TEXT("AC-4 第二次后 IncomingDamage 仍为 0"),
