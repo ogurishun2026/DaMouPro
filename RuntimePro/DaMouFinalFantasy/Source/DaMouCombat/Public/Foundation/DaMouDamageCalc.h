@@ -39,6 +39,19 @@ struct DAMOUCOMBAT_API FDaMouDamageRequest
 	 */
 	float CritRate = 0.f;
 	float CritMultiplier = 1.f;
+
+	/**
+	 * 弹反伤害（ADR-0007 §弹反伤害）。
+	 * - bIsParry：本次攻击是弹反触发的反击；false 时 ParryMultiplier 不生效
+	 * - ParryMultiplier ∈ [1.0, 8.0]：默认 2.5x；clamp 在 Calculate 内做
+	 *
+	 * 暴击 + 弹反同时触发：CombinedMultiplier = min(CritMul × ParryMul, 8.0)
+	 *
+	 * 调用方约定：bIsParry 仅在 UDaMouAbility_Parry 反击路径中由 Ability 显式注入
+	 * （走 SetByCaller(Parry.Active) 或直接传 Request）；DamageExecution 不 capture。
+	 */
+	bool  bIsParry         = false;
+	float ParryMultiplier  = 2.5f;
 };
 
 /**
@@ -120,10 +133,29 @@ namespace DaMouDamageCalc
 		const FRandStream& Rand = FRandStream());
 
 	/**
+	 * Combined Multiplier（ADR-0007 §Combined Multiplier）。
+	 *
+	 *   CritFactor  = bIsCrit  ? clamp(CritMultiplier,  1, 5) : 1.0
+	 *   ParryFactor = bIsParry ? clamp(ParryMultiplier, 1, 8) : 1.0
+	 *   Combined    = min(CritFactor × ParryFactor, 8.0)   // 硬上限
+	 *
+	 * 暴击 + 弹反同时触发时叠加，但最终封顶 8.0x（防御性，避免装备/buff 链
+	 * 失控让伤害爆炸）。
+	 */
+	static constexpr float CombinedMultiplierCap = 8.f;
+
+	DAMOUCOMBAT_API float CalculateCombinedMultiplier(
+		bool  bIsCritical,
+		float CritMultiplier,
+		bool  bIsParry,
+		float ParryMultiplier);
+
+	/**
 	 * struct 形式：业务侧用 FDaMouDamageRequest → FDaMouDamageResult。
 	 *
-	 * 内部流程：CalculateBaseDamage(防御衰减) → CalculateWithCrit(暴击)
-	 * → 写回 Result.FinalDamage / BaseDamage / DefenseMultiplier / bIsCritical。
+	 * 内部流程：CalculateBaseDamage(防御衰减) → CalculateWithCrit(暴击 RNG) →
+	 *   叠加 ParryMultiplier 走 CalculateCombinedMultiplier(...) cap 8.0 →
+	 *   写回 Result.FinalDamage / BaseDamage / DefenseMultiplier / bIsCritical / bIsParry。
 	 *
 	 * Rand 默认 nullptr 走 FMath::FRand；测试可注入 lambda 控制暴击触发。
 	 */
