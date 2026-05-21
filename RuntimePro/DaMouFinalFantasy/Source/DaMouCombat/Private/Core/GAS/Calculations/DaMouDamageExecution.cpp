@@ -79,20 +79,32 @@ void UDaMouDamageExecution::Execute_Implementation(
 		return;
 	}
 
+	// SetByCaller(Damage.ParryMultiplier) — UDaMouAbility_Parry 反击路径注入；
+	// 普通攻击不传，默认 0。值 > 1.0 视为弹反生效（damage-calc-003）。
+	const float ParryMul = Spec.GetSetByCallerMagnitude(
+		DaMouCombatTags::Damage_ParryMultiplier,
+		/*WarnIfNotFound=*/false,
+		/*DefaultIfNotFound=*/0.f);
+	const bool  bIsParry = ParryMul > 1.f;
+
 	FDaMouDamageRequest Request;
 	Request.AttackPower    = BaseDamage;
 	Request.DefenseStat    = Defense;
 	Request.CritRate       = CritRate;
 	Request.CritMultiplier = CritMultiplier;
-	Request.Type           = EDaMouDamageType::Physical;
+	Request.bIsParry       = bIsParry;
+	Request.ParryMultiplier = bIsParry ? ParryMul : 1.f;
+	Request.Type           = bIsParry ? EDaMouDamageType::Parry : EDaMouDamageType::Physical;
 
 	// 暴击 RNG 走默认 FMath::FRand（运行时不确定，单测走 Foundation 层直接注入 lambda）
 	const FDaMouDamageResult Result = DaMouDamageCalc::Calculate(Request);
 
 	UE_LOG(LogDaMouDamage, Verbose,
-		TEXT("DamageExecution: Base=%.1f Def=%.1f Mul=%.3f Crit=%s Final=%.1f"),
+		TEXT("DamageExecution: Base=%.1f Def=%.1f Mul=%.3f Crit=%s Parry=%s Final=%.1f"),
 		BaseDamage, Defense, Result.DefenseMultiplier,
-		Result.bIsCritical ? TEXT("yes") : TEXT("no"), Result.FinalDamage);
+		Result.bIsCritical ? TEXT("yes") : TEXT("no"),
+		Result.bIsParry    ? TEXT("yes") : TEXT("no"),
+		Result.FinalDamage);
 
 	if (Result.FinalDamage > 0.f)
 	{

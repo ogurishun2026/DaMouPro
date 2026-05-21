@@ -84,6 +84,8 @@ public:
 
 private:
 	bool  bWindowOpen   = false;
-	float WindowStartSec = 0.f;
-	float WindowEndSec   = 0.f;
+	// 默认 -FLT_MAX：从未开启过窗口时 IsInParryWindow 必假（避免 World 早期
+	// time≈0 与默认 0 冲突造成误判，audit M-2 同类问题）。
+	float WindowStartSec = -TNumericLimits<float>::Max();
+	float WindowEndSec   = -TNumericLimits<float>::Max();
 };

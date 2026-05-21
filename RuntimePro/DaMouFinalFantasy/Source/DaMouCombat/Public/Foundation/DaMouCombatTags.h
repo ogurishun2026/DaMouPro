@@ -30,6 +30,18 @@ namespace DaMouCombatTags
 	DAMOUCOMBAT_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Damage_Base);
 
 	/**
+	 * Damage.ParryMultiplier — UDaMouAbility_Parry 反击路径通过 SetByCaller 写入
+	 * 本次弹反的 ParryMultiplier 值（默认 2.5）。
+	 *
+	 * DamageExecution 读取后：值 > 1.0 即视为弹反生效（bIsParry=true），
+	 * 走 DaMouDamageCalc::CalculateCombinedMultiplier 的弹反分支；
+	 * 值缺失或 ≤ 1.0 视为普通攻击。
+	 *
+	 * 不引入额外 IsParry 布尔 tag：单一数值入口表达"是否弹反 + 倍率多少"两件事。
+	 */
+	DAMOUCOMBAT_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Damage_ParryMultiplier);
+
+	/**
 	 * GameplayCue.Damage.Hit — 受击表现（粒子/音效/相机抖动）触发点。
 	 * 当前阶段无 Cue 蓝图资产；ASC->ExecuteGameplayCue 走全局 Cue handler
 	 * 路径（UDaMouCombatCueHandler），未来美术资产到位后直接挂蓝图 Cue Notify。
