@@ -8,6 +8,7 @@
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FDaMouParrySuccessSignature);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FDaMouParryFailedSignature);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FDaMouConsecutiveBumpedSignature, int32, NewCount);
 
 /**
  * 弹反组件（Story-003）。
@@ -82,10 +83,43 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "DaMou|Parry")
 	FDaMouParryFailedSignature OnParryFailed;
 
+	/**
+	 * 连续弹反计数（combat-parry-system Story-003）。
+	 *
+	 * 每次成功弹反 +1；以下情况 reset 为 0：
+	 *   - 一次 OnParryInputStarted 失败（窗口外按键打断 combo）
+	 *   - 距上次成功超过 ConsecutiveTimeoutSec（默认 3s）— 由调用方在新 input 前
+	 *     调 RefreshConsecutive(NowSec) 触发检查，或 OnParryInputStarted 内部自动检查
+	 *
+	 * 成功后广播 OnConsecutiveBumped(NewCount)；reset 不广播（避免噪音）。
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DaMou|Parry|Consecutive", meta = (ClampMin = "0.1"))
+	float ConsecutiveTimeoutSec = 3.f;
+
+	UPROPERTY(BlueprintAssignable, Category = "DaMou|Parry|Consecutive")
+	FDaMouConsecutiveBumpedSignature OnConsecutiveBumped;
+
+	UFUNCTION(BlueprintPure, Category = "DaMou|Parry|Consecutive")
+	int32 GetConsecutiveCount() const { return ConsecutiveCount; }
+
+	/** 取上一次成功的时间戳（调试用；从未成功返回 -FLT_MAX 哨兵） */
+	float GetLastSuccessTime() const { return LastSuccessTimeSec; }
+
+	/**
+	 * 主动刷新连续计数：若 Now 距 LastSuccessTimeSec 超过 ConsecutiveTimeoutSec，
+	 * reset 为 0；否则不动。供调用方在 input 前提前检查（UI 显示连击数等）。
+	 * OnParryInputStarted 内部也会先调一次。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "DaMou|Parry|Consecutive")
+	void RefreshConsecutive(float NowSec);
+
 private:
 	bool  bWindowOpen   = false;
 	// 默认 -FLT_MAX：从未开启过窗口时 IsInParryWindow 必假（避免 World 早期
 	// time≈0 与默认 0 冲突造成误判，audit M-2 同类问题）。
 	float WindowStartSec = -TNumericLimits<float>::Max();
 	float WindowEndSec   = -TNumericLimits<float>::Max();
+
+	int32 ConsecutiveCount    = 0;
+	float LastSuccessTimeSec  = -TNumericLimits<float>::Max();
 };

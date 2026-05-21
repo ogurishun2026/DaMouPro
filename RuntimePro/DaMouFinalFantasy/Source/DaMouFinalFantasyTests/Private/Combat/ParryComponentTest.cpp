@@ -35,11 +35,14 @@ namespace DaMouParryComponentTests
 			Listener = NewObject<UDaMouParryTestListener>(Owner);
 			Comp->OnParrySuccess.AddDynamic(Listener, &UDaMouParryTestListener::HandleSuccess);
 			Comp->OnParryFailed.AddDynamic(Listener, &UDaMouParryTestListener::HandleFailed);
+			Comp->OnConsecutiveBumped.AddDynamic(Listener, &UDaMouParryTestListener::HandleConsecutiveBumped);
 			return true;
 		}
 
 		int32 SuccessCount() const { return Listener ? Listener->SuccessCount : 0; }
 		int32 FailedCount() const  { return Listener ? Listener->FailedCount  : 0; }
+		int32 BumpedCount() const  { return Listener ? Listener->BumpedCount  : 0; }
+		int32 LastConsecutive() const { return Listener ? Listener->LastConsecutive : 0; }
 
 		void Teardown()
 		{
@@ -141,6 +144,141 @@ bool FDaMouParryComponentLenientBufferTest::RunTest(const FString& Parameters)
 	// InputTime = 1.05s（在窗口内），now=1.15s（窗口已关，但 input 落在窗口内）
 	H.Comp->OnParryInputStarted(1.050f, 1.150f);
 	TestEqual(TEXT("非严苛 input 在窗口内 → 成功"), H.SuccessCount(), 1);
+
+	H.Teardown();
+	return true;
+}
+
+//-----------------------------------------------------------------------------
+// 连续弹反计数：每次成功 +1，OnConsecutiveBumped 广播 NewCount
+//-----------------------------------------------------------------------------
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FDaMouParryComponentConsecutiveBumpTest,
+	"DaMou.Combat.Parry.ConsecutiveBump",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDaMouParryComponentConsecutiveBumpTest::RunTest(const FString& Parameters)
+{
+	using namespace DaMouParryComponentTests;
+	FHarness H;
+	if (!TestTrue(TEXT("Setup"), H.Setup(/*bStrict=*/true))) { return false; }
+
+	TestEqual(TEXT("初始 ConsecutiveCount=0"), H.Comp->GetConsecutiveCount(), 0);
+
+	// 第一次成功
+	H.Comp->OnParryWindowOpened(1.0f);
+	H.Comp->OnParryInputStarted(1.0f, 1.0f);
+	TestEqual(TEXT("成功 1 次后 count=1"), H.Comp->GetConsecutiveCount(), 1);
+	TestEqual(TEXT("Bumped 1 次"), H.BumpedCount(), 1);
+	TestEqual(TEXT("LastConsecutive=1"), H.LastConsecutive(), 1);
+
+	// 第二次成功（在 timeout 内）
+	H.Comp->OnParryWindowClosed(1.1f);
+	H.Comp->OnParryWindowOpened(2.0f);
+	H.Comp->OnParryInputStarted(2.0f, 2.0f);
+	TestEqual(TEXT("成功 2 次后 count=2"), H.Comp->GetConsecutiveCount(), 2);
+	TestEqual(TEXT("Bumped 2 次"), H.BumpedCount(), 2);
+	TestEqual(TEXT("LastConsecutive=2"), H.LastConsecutive(), 2);
+
+	H.Teardown();
+	return true;
+}
+
+//-----------------------------------------------------------------------------
+// 失败立即 reset combo（即使在 timeout 内）
+//-----------------------------------------------------------------------------
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FDaMouParryComponentConsecutiveResetOnFailTest,
+	"DaMou.Combat.Parry.ConsecutiveResetOnFail",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDaMouParryComponentConsecutiveResetOnFailTest::RunTest(const FString& Parameters)
+{
+	using namespace DaMouParryComponentTests;
+	FHarness H;
+	if (!TestTrue(TEXT("Setup"), H.Setup(/*bStrict=*/true))) { return false; }
+
+	// 累 2 次成功
+	H.Comp->OnParryWindowOpened(1.0f);
+	H.Comp->OnParryInputStarted(1.0f, 1.0f);
+	H.Comp->OnParryWindowClosed(1.1f);
+	H.Comp->OnParryWindowOpened(2.0f);
+	H.Comp->OnParryInputStarted(2.0f, 2.0f);
+	TestEqual(TEXT("count=2"), H.Comp->GetConsecutiveCount(), 2);
+
+	// 关窗后立即按键失败 — combo 应 reset
+	H.Comp->OnParryWindowClosed(2.1f);
+	H.Comp->OnParryInputStarted(2.5f, 2.5f);
+	TestEqual(TEXT("失败后 count=0"), H.Comp->GetConsecutiveCount(), 0);
+
+	H.Teardown();
+	return true;
+}
+
+//-----------------------------------------------------------------------------
+// Timeout 超时 reset：距上次成功 > ConsecutiveTimeoutSec 时 RefreshConsecutive 清零
+//-----------------------------------------------------------------------------
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FDaMouParryComponentConsecutiveTimeoutTest,
+	"DaMou.Combat.Parry.ConsecutiveTimeout",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDaMouParryComponentConsecutiveTimeoutTest::RunTest(const FString& Parameters)
+{
+	using namespace DaMouParryComponentTests;
+	FHarness H;
+	if (!TestTrue(TEXT("Setup"), H.Setup(/*bStrict=*/true))) { return false; }
+	H.Comp->ConsecutiveTimeoutSec = 3.f;
+
+	// 累 1 次
+	H.Comp->OnParryWindowOpened(1.0f);
+	H.Comp->OnParryInputStarted(1.0f, 1.0f);
+	TestEqual(TEXT("count=1"), H.Comp->GetConsecutiveCount(), 1);
+
+	// timeout 内 RefreshConsecutive 不应 reset
+	H.Comp->RefreshConsecutive(2.5f);
+	TestEqual(TEXT("timeout 内 count=1"), H.Comp->GetConsecutiveCount(), 1);
+
+	// 超过 timeout 后 RefreshConsecutive reset
+	H.Comp->RefreshConsecutive(5.0f);  // 5.0 - 1.0 = 4.0 > 3.0
+	TestEqual(TEXT("timeout 后 count=0"), H.Comp->GetConsecutiveCount(), 0);
+
+	// reset 不广播 OnConsecutiveBumped — 验证只 bump 了一次
+	TestEqual(TEXT("Bumped 仍 1（reset 不广播）"), H.BumpedCount(), 1);
+
+	H.Teardown();
+	return true;
+}
+
+//-----------------------------------------------------------------------------
+// OnParryInputStarted 内部自动 RefreshConsecutive：超时后新成功的 count 从 1 开始
+//-----------------------------------------------------------------------------
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FDaMouParryComponentConsecutiveAutoRefreshTest,
+	"DaMou.Combat.Parry.ConsecutiveAutoRefresh",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDaMouParryComponentConsecutiveAutoRefreshTest::RunTest(const FString& Parameters)
+{
+	using namespace DaMouParryComponentTests;
+	FHarness H;
+	if (!TestTrue(TEXT("Setup"), H.Setup(/*bStrict=*/true))) { return false; }
+	H.Comp->ConsecutiveTimeoutSec = 3.f;
+
+	// 累 2 次
+	H.Comp->OnParryWindowOpened(1.0f);
+	H.Comp->OnParryInputStarted(1.0f, 1.0f);
+	H.Comp->OnParryWindowClosed(1.1f);
+	H.Comp->OnParryWindowOpened(2.0f);
+	H.Comp->OnParryInputStarted(2.0f, 2.0f);
+	TestEqual(TEXT("count=2"), H.Comp->GetConsecutiveCount(), 2);
+
+	// 关窗，超时 5s 后再开窗成功 — input 内部应先 refresh，count 从 1 重新开始
+	H.Comp->OnParryWindowClosed(2.1f);
+	H.Comp->OnParryWindowOpened(10.0f);
+	H.Comp->OnParryInputStarted(10.0f, 10.0f);  // 10 - 2 = 8 > 3 timeout
+	TestEqual(TEXT("超时后 count=1（不是 3）"), H.Comp->GetConsecutiveCount(), 1);
+	TestEqual(TEXT("LastConsecutive=1"), H.LastConsecutive(), 1);
 
 	H.Teardown();
 	return true;

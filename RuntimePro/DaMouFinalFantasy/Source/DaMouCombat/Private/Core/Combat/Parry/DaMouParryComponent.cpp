@@ -55,18 +55,45 @@ bool UDaMouParryComponent::EvaluateParry(float InputTimeSec, float NowSec) const
 	return false;
 }
 
+void UDaMouParryComponent::RefreshConsecutive(float NowSec)
+{
+	if (ConsecutiveCount <= 0) { return; }
+	const float Elapsed = NowSec - LastSuccessTimeSec;
+	if (Elapsed > ConsecutiveTimeoutSec)
+	{
+		UE_LOG(LogDaMouCombat, Verbose,
+			TEXT("Parry consecutive RESET (elapsed=%.3f > timeout=%.3f, count was %d)"),
+			Elapsed, ConsecutiveTimeoutSec, ConsecutiveCount);
+		ConsecutiveCount = 0;
+	}
+}
+
 void UDaMouParryComponent::OnParryInputStarted(float InputTimeSec, float NowSec)
 {
+	// 输入前先做一次超时刷新 — 避免上次成功后久未操作但 count 仍为 N 的情况
+	RefreshConsecutive(NowSec);
+
 	const bool bSuccess = EvaluateParry(InputTimeSec, NowSec);
 	if (bSuccess)
 	{
-		UE_LOG(LogDaMouCombat, Log, TEXT("Parry SUCCESS (input=%.3f now=%.3f)"), InputTimeSec, NowSec);
+		++ConsecutiveCount;
+		LastSuccessTimeSec = NowSec;
+		UE_LOG(LogDaMouCombat, Log,
+			TEXT("Parry SUCCESS (input=%.3f now=%.3f, consecutive=%d)"),
+			InputTimeSec, NowSec, ConsecutiveCount);
 		OnParrySuccess.Broadcast();
+		OnConsecutiveBumped.Broadcast(ConsecutiveCount);
 	}
 	else
 	{
-		UE_LOG(LogDaMouCombat, Verbose, TEXT("Parry FAILED (input=%.3f now=%.3f window=[%.3f,%.3f] open=%d)"),
-			InputTimeSec, NowSec, WindowStartSec, WindowEndSec, bWindowOpen ? 1 : 0);
+		// 失败立即打断 combo — 即使在 timeout 内也应 reset，否则"窗口外瞎按键"
+		// 反而能保留连击不合理
+		const int32 PrevCount = ConsecutiveCount;
+		ConsecutiveCount = 0;
+		UE_LOG(LogDaMouCombat, Verbose,
+			TEXT("Parry FAILED (input=%.3f now=%.3f window=[%.3f,%.3f] open=%d, combo broken from %d)"),
+			InputTimeSec, NowSec, WindowStartSec, WindowEndSec,
+			bWindowOpen ? 1 : 0, PrevCount);
 		OnParryFailed.Broadcast();
 	}
 }

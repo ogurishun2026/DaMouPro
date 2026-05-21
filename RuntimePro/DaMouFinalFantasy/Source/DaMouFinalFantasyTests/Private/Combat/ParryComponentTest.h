@@ -15,7 +15,14 @@ class UDaMouParryTestListener : public UObject
 public:
 	int32 SuccessCount = 0;
 	int32 FailedCount  = 0;
+	int32 BumpedCount  = 0;  // OnConsecutiveBumped 触发次数
+	int32 LastConsecutive = 0;  // 最后一次 bump 时的 NewCount
 
 	UFUNCTION() void HandleSuccess() { ++SuccessCount; }
 	UFUNCTION() void HandleFailed()  { ++FailedCount; }
+	UFUNCTION() void HandleConsecutiveBumped(int32 NewCount)
+	{
+		++BumpedCount;
+		LastConsecutive = NewCount;
+	}
 };
