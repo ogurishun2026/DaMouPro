@@ -8,6 +8,11 @@ namespace DaMouDamageCalc
 	static constexpr float MinDefenseMultiplier = 0.1f;
 	static constexpr float DefenseCurveK = 100.f;
 
+	// 暴击 clamp 范围。ADR-0007 §暴击系统：CritRate ∈ [0,1]，CritMultiplier ∈ [1,5]。
+	static constexpr float MaxCritRate = 1.f;
+	static constexpr float MinCritMultiplier = 1.f;
+	static constexpr float MaxCritMultiplier = 5.f;
+
 	float CalculateDefenseMultiplier(float DefenseStat)
 	{
 		const float SafeDefense = FMath::Max(0.f, DefenseStat);
@@ -21,14 +26,42 @@ namespace DaMouDamageCalc
 		return SafeAttack * CalculateDefenseMultiplier(DefenseStat);
 	}
 
-	FDaMouDamageResult Calculate(const FDaMouDamageRequest& Request)
+	float DefaultRand()
+	{
+		return FMath::FRand();
+	}
+
+	FCritResult CalculateWithCrit(
+		float BaseDamage,
+		float CritRate,
+		float CritMultiplier,
+		const FRandStream& Rand)
+	{
+		FCritResult R;
+
+		const float SafeRate = FMath::Clamp(CritRate, 0.f, MaxCritRate);
+		const float SafeMul  = FMath::Clamp(CritMultiplier, MinCritMultiplier, MaxCritMultiplier);
+
+		const float Roll = Rand ? Rand() : DefaultRand();
+		R.bIsCritical = Roll < SafeRate;
+		R.AppliedMultiplier = R.bIsCritical ? SafeMul : 1.f;
+		R.FinalDamage = FMath::Max(0.f, BaseDamage) * R.AppliedMultiplier;
+		return R;
+	}
+
+	FDaMouDamageResult Calculate(const FDaMouDamageRequest& Request, const FRandStream& Rand)
 	{
 		FDaMouDamageResult R;
 		R.DefenseMultiplier = CalculateDefenseMultiplier(Request.DefenseStat);
 		R.BaseDamage        = FMath::Max(0.f, Request.AttackPower) * R.DefenseMultiplier;
-		R.FinalDamage       = R.BaseDamage;
-		R.Type              = Request.Type;
-		// 暴击/弹反 由 Story-002/003 在此基础上扩展
+
+		const FCritResult Crit = CalculateWithCrit(
+			R.BaseDamage, Request.CritRate, Request.CritMultiplier, Rand);
+
+		R.FinalDamage = Crit.FinalDamage;
+		R.bIsCritical = Crit.bIsCritical;
+		R.Type        = Request.Type;
+		// 弹反由 Story-003 在此基础上扩展
 		return R;
 	}
 }

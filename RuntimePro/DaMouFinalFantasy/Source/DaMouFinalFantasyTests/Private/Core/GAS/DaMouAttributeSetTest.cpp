@@ -60,10 +60,12 @@ bool FDaMouAttributeSetDefaultsTest::RunTest(const FString& Parameters)
 	if (!H.Set || !H.ASC) { return false; }
 
 	// 默认值（来自 UDaMouAttributeSet::UDaMouAttributeSet 构造）
-	TestEqual(TEXT("Default Health=100"),      H.Set->GetHealth(),      100.f);
-	TestEqual(TEXT("Default MaxHealth=100"),   H.Set->GetMaxHealth(),   100.f);
-	TestEqual(TEXT("Default AttackPower=10"),  H.Set->GetAttackPower(), 10.f);
-	TestEqual(TEXT("Default Defense=0"),       H.Set->GetDefense(),     0.f);
+	TestEqual(TEXT("Default Health=100"),         H.Set->GetHealth(),         100.f);
+	TestEqual(TEXT("Default MaxHealth=100"),      H.Set->GetMaxHealth(),      100.f);
+	TestEqual(TEXT("Default AttackPower=10"),     H.Set->GetAttackPower(),    10.f);
+	TestEqual(TEXT("Default Defense=0"),          H.Set->GetDefense(),        0.f);
+	TestEqual(TEXT("Default CritRate=0"),         H.Set->GetCritRate(),       0.f);
+	TestEqual(TEXT("Default CritMultiplier=1.5"), H.Set->GetCritMultiplier(), 1.5f);
 
 	// 反射查询路径：ATTRIBUTE_ACCESSORS 生成的 static GetXAttribute()
 	FGameplayAttribute HealthAttr = UDaMouAttributeSet::GetHealthAttribute();
@@ -100,10 +102,12 @@ bool FDaMouAttributeSetClampTest::RunTest(const FString& Parameters)
 	H.Setup();
 	if (!H.Set || !H.ASC) { return false; }
 
-	const FGameplayAttribute HealthAttr      = UDaMouAttributeSet::GetHealthAttribute();
-	const FGameplayAttribute MaxHealthAttr   = UDaMouAttributeSet::GetMaxHealthAttribute();
-	const FGameplayAttribute AttackPowerAttr = UDaMouAttributeSet::GetAttackPowerAttribute();
-	const FGameplayAttribute DefenseAttr     = UDaMouAttributeSet::GetDefenseAttribute();
+	const FGameplayAttribute HealthAttr         = UDaMouAttributeSet::GetHealthAttribute();
+	const FGameplayAttribute MaxHealthAttr      = UDaMouAttributeSet::GetMaxHealthAttribute();
+	const FGameplayAttribute AttackPowerAttr    = UDaMouAttributeSet::GetAttackPowerAttribute();
+	const FGameplayAttribute DefenseAttr        = UDaMouAttributeSet::GetDefenseAttribute();
+	const FGameplayAttribute CritRateAttr       = UDaMouAttributeSet::GetCritRateAttribute();
+	const FGameplayAttribute CritMultiplierAttr = UDaMouAttributeSet::GetCritMultiplierAttribute();
 
 	// Health: clamp to [0, MaxHealth]
 	TestEqual(TEXT("Health 200 → 100 (clamp to MaxHealth)"),
@@ -132,6 +136,22 @@ bool FDaMouAttributeSetClampTest::RunTest(const FString& Parameters)
 		ClampValue(H.Set, DefenseAttr, -100.f), 0.f);
 	TestEqual(TEXT("Defense 50 → 50"),
 		ClampValue(H.Set, DefenseAttr, 50.f), 50.f);
+
+	// CritRate: clamp [0, 1]（ADR-0007 §暴击系统）
+	TestEqual(TEXT("CritRate -0.5 → 0"),
+		ClampValue(H.Set, CritRateAttr, -0.5f), 0.f);
+	TestEqual(TEXT("CritRate 0.3 → 0.3"),
+		ClampValue(H.Set, CritRateAttr, 0.3f), 0.3f);
+	TestEqual(TEXT("CritRate 1.5 → 1.0"),
+		ClampValue(H.Set, CritRateAttr, 1.5f), 1.f);
+
+	// CritMultiplier: clamp [1, 5]
+	TestEqual(TEXT("CritMultiplier 0.5 → 1.0"),
+		ClampValue(H.Set, CritMultiplierAttr, 0.5f), 1.f);
+	TestEqual(TEXT("CritMultiplier 2.5 → 2.5"),
+		ClampValue(H.Set, CritMultiplierAttr, 2.5f), 2.5f);
+	TestEqual(TEXT("CritMultiplier 10 → 5.0"),
+		ClampValue(H.Set, CritMultiplierAttr, 10.f), 5.f);
 
 	return true;
 }

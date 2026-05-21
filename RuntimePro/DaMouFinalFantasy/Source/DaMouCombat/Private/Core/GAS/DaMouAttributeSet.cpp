@@ -13,6 +13,8 @@ UDaMouAttributeSet::UDaMouAttributeSet()
 	InitMaxHealth(100.f);
 	InitAttackPower(10.f);
 	InitDefense(0.f);
+	InitCritRate(0.f);          // 默认不暴击；未来由装备/职业 GE 加成
+	InitCritMultiplier(1.5f);   // 暴击时 1.5x；ADR-0007 范围 [1, 5]
 }
 
 void UDaMouAttributeSet::PreAttributeChange(const FGameplayAttribute& Attribute, float& NewValue)
@@ -39,6 +41,16 @@ void UDaMouAttributeSet::PreAttributeChange(const FGameplayAttribute& Attribute,
 	{
 		// 攻击/防御不允许负值
 		NewValue = FMath::Max(NewValue, 0.f);
+	}
+	else if (Attribute == GetCritRateAttribute())
+	{
+		// 暴击率 [0, 1]（ADR-0007 §暴击系统）
+		NewValue = FMath::Clamp(NewValue, 0.f, 1.f);
+	}
+	else if (Attribute == GetCritMultiplierAttribute())
+	{
+		// 暴击倍率 [1, 5]（ADR-0007 §暴击系统）
+		NewValue = FMath::Clamp(NewValue, 1.f, 5.f);
 	}
 }
 
@@ -69,10 +81,12 @@ void UDaMouAttributeSet::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& O
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
-	DOREPLIFETIME_CONDITION_NOTIFY(UDaMouAttributeSet, Health,      COND_None, REPNOTIFY_Always);
-	DOREPLIFETIME_CONDITION_NOTIFY(UDaMouAttributeSet, MaxHealth,   COND_None, REPNOTIFY_Always);
-	DOREPLIFETIME_CONDITION_NOTIFY(UDaMouAttributeSet, AttackPower, COND_None, REPNOTIFY_Always);
-	DOREPLIFETIME_CONDITION_NOTIFY(UDaMouAttributeSet, Defense,     COND_None, REPNOTIFY_Always);
+	DOREPLIFETIME_CONDITION_NOTIFY(UDaMouAttributeSet, Health,         COND_None, REPNOTIFY_Always);
+	DOREPLIFETIME_CONDITION_NOTIFY(UDaMouAttributeSet, MaxHealth,      COND_None, REPNOTIFY_Always);
+	DOREPLIFETIME_CONDITION_NOTIFY(UDaMouAttributeSet, AttackPower,    COND_None, REPNOTIFY_Always);
+	DOREPLIFETIME_CONDITION_NOTIFY(UDaMouAttributeSet, Defense,        COND_None, REPNOTIFY_Always);
+	DOREPLIFETIME_CONDITION_NOTIFY(UDaMouAttributeSet, CritRate,       COND_None, REPNOTIFY_Always);
+	DOREPLIFETIME_CONDITION_NOTIFY(UDaMouAttributeSet, CritMultiplier, COND_None, REPNOTIFY_Always);
 }
 
 void UDaMouAttributeSet::OnRep_Health(const FGameplayAttributeData& Old)
@@ -93,4 +107,14 @@ void UDaMouAttributeSet::OnRep_AttackPower(const FGameplayAttributeData& Old)
 void UDaMouAttributeSet::OnRep_Defense(const FGameplayAttributeData& Old)
 {
 	GAMEPLAYATTRIBUTE_REPNOTIFY(UDaMouAttributeSet, Defense, Old);
+}
+
+void UDaMouAttributeSet::OnRep_CritRate(const FGameplayAttributeData& Old)
+{
+	GAMEPLAYATTRIBUTE_REPNOTIFY(UDaMouAttributeSet, CritRate, Old);
+}
+
+void UDaMouAttributeSet::OnRep_CritMultiplier(const FGameplayAttributeData& Old)
+{
+	GAMEPLAYATTRIBUTE_REPNOTIFY(UDaMouAttributeSet, CritMultiplier, Old);
 }

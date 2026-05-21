@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Templates/Function.h"
 
 /**
  * 伤害类型（ADR-0007）。后续 Story-002 暴击 / Story-003 弹反扩展时用。
@@ -28,6 +29,16 @@ struct DAMOUCOMBAT_API FDaMouDamageRequest
 	float AttackPower = 0.f;
 	float DefenseStat = 0.f;
 	EDaMouDamageType Type = EDaMouDamageType::Physical;
+
+	/**
+	 * 暴击属性（ADR-0007 §暴击系统）。
+	 * - CritRate ∈ [0.0, 1.0]：默认 0 即"永不暴击"，旧调用方无破坏
+	 * - CritMultiplier ∈ [1.0, 5.0]：默认 1.0 即"暴击=普通伤害"，clamp 在 Calculate 内做
+	 *
+	 * 当前阶段从 AttributeSet capture，未来支持装备/buff 时仍由调用方注入。
+	 */
+	float CritRate = 0.f;
+	float CritMultiplier = 1.f;
 };
 
 /**
@@ -48,9 +59,9 @@ struct DAMOUCOMBAT_API FDaMouDamageResult
  *
  * 当前提供：
  *   - CalculateBaseDamage：防御衰减公式
+ *   - CalculateWithCrit：暴击随机化（damage-calc-002）
  *
  * 后续 Story 扩展：
- *   - CalculateWithCrit（Story-002）
  *   - CalculateParryDamage（Story-003）
  *   - ClampDamageBoundaries（Story-004）
  */
@@ -78,6 +89,45 @@ namespace DaMouDamageCalc
 	/** 计算防御乘数（独立暴露便于测试/UI 显示防御百分比） */
 	DAMOUCOMBAT_API float CalculateDefenseMultiplier(float DefenseStat);
 
-	/** struct 形式：业务侧用 FDaMouDamageRequest → FDaMouDamageResult */
-	DAMOUCOMBAT_API FDaMouDamageResult Calculate(const FDaMouDamageRequest& Request);
+	/**
+	 * RNG 来源：测试可注入确定性序列；运行时默认走 FMath::FRand()。
+	 * 返回 [0,1) 的 float。
+	 */
+	using FRandStream = TFunction<float()>;
+
+	DAMOUCOMBAT_API float DefaultRand();
+
+	/**
+	 * 暴击系统（ADR-0007 §暴击系统）：
+	 *
+	 *   bIsCrit = Rand() < clamp(CritRate, 0, 1)
+	 *   Multiplier = bIsCrit ? clamp(CritMultiplier, 1, 5) : 1.0
+	 *
+	 * 输入 BaseDamage 已经过防御衰减；输出 FinalDamage = BaseDamage × Multiplier。
+	 * RNG 由调用方注入（默认 DefaultRand），让单测可走确定性路径。
+	 */
+	struct FCritResult
+	{
+		float FinalDamage = 0.f;
+		bool  bIsCritical = false;
+		float AppliedMultiplier = 1.f;  // 实际生效的暴击倍率（未暴击时 = 1.0）
+	};
+
+	DAMOUCOMBAT_API FCritResult CalculateWithCrit(
+		float BaseDamage,
+		float CritRate,
+		float CritMultiplier,
+		const FRandStream& Rand = FRandStream());
+
+	/**
+	 * struct 形式：业务侧用 FDaMouDamageRequest → FDaMouDamageResult。
+	 *
+	 * 内部流程：CalculateBaseDamage(防御衰减) → CalculateWithCrit(暴击)
+	 * → 写回 Result.FinalDamage / BaseDamage / DefenseMultiplier / bIsCritical。
+	 *
+	 * Rand 默认 nullptr 走 FMath::FRand；测试可注入 lambda 控制暴击触发。
+	 */
+	DAMOUCOMBAT_API FDaMouDamageResult Calculate(
+		const FDaMouDamageRequest& Request,
+		const FRandStream& Rand = FRandStream());
 }

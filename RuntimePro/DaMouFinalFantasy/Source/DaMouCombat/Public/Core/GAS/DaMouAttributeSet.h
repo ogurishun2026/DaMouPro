@@ -28,17 +28,20 @@
  *
  * 字段：
  *   Health / MaxHealth        — 当前/最大血量
- *   AttackPower               — 攻击力（伤害公式输入，ADR-0007）
+ *   AttackPower               — 攻击力（保留为成长属性入口；GE 公式经 SetByCaller 注入）
  *   Defense                   — 防御力（伤害公式输入，ADR-0007）
+ *   CritRate                  — 暴击率 [0, 1]（damage-calc-002 / ADR-0007 §暴击系统）
+ *   CritMultiplier            — 暴击倍率 [1, 5]（同上）
  *   IncomingDamage (Meta)     — Execution 写入的临时载体；PostExecute 转 Health 扣减后清零，不 replicate
  *
  * 服务器单机阶段所有"真实"属性 COND_None replicate（实际不联机，配置先到位避免后期返工）。
  * Meta Attribute (IncomingDamage) 不进 GetLifetimeReplicatedProps，仅服务器侧 Execution 流程内有效。
  *
- * PreAttributeChange：Health clamp [0, MaxHealth]；Max/AttackPower/Defense 非负 clamp。
+ * PreAttributeChange：Health clamp [0, MaxHealth]；Max/AttackPower/Defense 非负 clamp；
+ *                     CritRate clamp [0, 1]；CritMultiplier clamp [1, 5]。
  * PostGameplayEffectExecute：IncomingDamage → Health 扣减 + 清零（ADR-0014 §7 协作 boundary）。
  *
- * 后续 ADR-002x 会再加 Stamina/StanceGauge/CritRate/CritMultiplier。
+ * 后续 ADR-002x 会再加 Stamina/StanceGauge。
  */
 UCLASS()
 class DAMOUCOMBAT_API UDaMouAttributeSet : public UAttributeSet
@@ -70,6 +73,14 @@ public:
 	FGameplayAttributeData Defense;
 	ATTRIBUTE_ACCESSORS(UDaMouAttributeSet, Defense)
 
+	UPROPERTY(BlueprintReadOnly, Category = "DaMou|Attributes", ReplicatedUsing = OnRep_CritRate)
+	FGameplayAttributeData CritRate;
+	ATTRIBUTE_ACCESSORS(UDaMouAttributeSet, CritRate)
+
+	UPROPERTY(BlueprintReadOnly, Category = "DaMou|Attributes", ReplicatedUsing = OnRep_CritMultiplier)
+	FGameplayAttributeData CritMultiplier;
+	ATTRIBUTE_ACCESSORS(UDaMouAttributeSet, CritMultiplier)
+
 	/**
 	 * Meta Attribute（ADR-0014 §7）：Execution 输出的临时伤害载体。
 	 * - 不 replicate（服务器侧 Execution 流程内瞬态有效）
@@ -92,4 +103,10 @@ protected:
 
 	UFUNCTION()
 	virtual void OnRep_Defense(const FGameplayAttributeData& Old);
+
+	UFUNCTION()
+	virtual void OnRep_CritRate(const FGameplayAttributeData& Old);
+
+	UFUNCTION()
+	virtual void OnRep_CritMultiplier(const FGameplayAttributeData& Old);
 };
