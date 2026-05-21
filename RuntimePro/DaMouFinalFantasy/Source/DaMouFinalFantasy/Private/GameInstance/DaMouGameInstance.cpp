@@ -21,9 +21,6 @@ void UDaMouGameInstance::Init()
 	if (CombatFacade)
 	{
 		CombatFacade->Initialize();
-		// DefaultDamageEffectClass 留空：本轮无 runtime GE 蓝图资产；蓝图项目
-		// 在 Init 完后通过 GetCombatFacade()->SetDefaultDamageEffectClass(...) 注入。
-		// 单测自己构造 GE class 注入。
 	}
 }
 

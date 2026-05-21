@@ -6,10 +6,10 @@
 #include "Core/Character/DaMouEnemyCharacter.h"
 #include "Core/GAS/DaMouAttributeSet.h"
 #include "Feature/Facade/CombatFacade.h"
-#include "Combat/GAS/DamageExecutionTest.h"  // 复用 UDaMouTestDamageGE
 
 // CombatFacade（ADR-0012 §8 + ADR-0014 §8）集成测试。
 // 验证上层不接触 ASC/GE 也能 ApplyDamage / 查询 IsAlive / GetHealthPct。
+// audit B-1 修法后 Facade 走 Foundation 纯函数路径，不依赖 GE class。
 
 namespace DaMouCombatFacadeTests
 {
@@ -20,7 +20,7 @@ namespace DaMouCombatFacadeTests
 		UDaMouAttributeSet* TargetSet = nullptr;
 		UCombatFacade* Facade = nullptr;
 
-		bool Setup(float Hp = 100.f, float Def = 0.f, bool bConfigureGE = true)
+		bool Setup(float Hp = 100.f, float Def = 0.f)
 		{
 			World = UWorld::CreateWorld(EWorldType::Game, false);
 			if (!World) { return false; }
@@ -37,12 +37,8 @@ namespace DaMouCombatFacadeTests
 			TargetSet->InitHealth(Hp);
 			TargetSet->InitDefense(Def);
 
-			Facade = NewObject<UCombatFacade>(World);  // Outer 用 World 让其自动 GC
+			Facade = NewObject<UCombatFacade>(World);
 			Facade->Initialize();
-			if (bConfigureGE)
-			{
-				Facade->SetDefaultDamageEffectClass(UDaMouTestDamageGE::StaticClass());
-			}
 			return true;
 		}
 
@@ -100,23 +96,23 @@ bool FDaMouCombatFacadeNullTargetTest::RunTest(const FString& Parameters)
 }
 
 //-----------------------------------------------------------------------------
-// AC-3: DefaultDamageEffectClass 未设置 → 返回 false
+// AC-3: AttackPower <= 0 返回 false（不修改 Health）
 //-----------------------------------------------------------------------------
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
-	FDaMouCombatFacadeNoGEConfigTest,
-	"DaMou.Combat.Facade.NoGEConfig",
+	FDaMouCombatFacadeNonPositiveAtkTest,
+	"DaMou.Combat.Facade.NonPositiveAttack",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FDaMouCombatFacadeNoGEConfigTest::RunTest(const FString& Parameters)
+bool FDaMouCombatFacadeNonPositiveAtkTest::RunTest(const FString& Parameters)
 {
 	using namespace DaMouCombatFacadeTests;
 	FHarness H;
-	if (!TestTrue(TEXT("Setup"), H.Setup(100.f, 0.f, /*bConfigureGE=*/false))) { return false; }
+	if (!TestTrue(TEXT("Setup"), H.Setup())) { return false; }
 
 	FDaMouDamageRequest Req;
-	Req.AttackPower = 50.f;
+	Req.AttackPower = 0.f;
 	const bool bOk = H.Facade->ApplyDamage(H.Target, Req);
-	TestFalse(TEXT("AC-3 GE 未配置返回 false"), bOk);
+	TestFalse(TEXT("AC-3 AttackPower=0 返回 false"), bOk);
 	TestEqual(TEXT("AC-3 Target Health 不变"), H.TargetSet->GetHealth(), 100.f, 0.01f);
 	H.Teardown();
 	return true;
@@ -186,6 +182,38 @@ bool FDaMouCombatFacadeQueriesTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("AC-5 null target IsAlive=false"), H.Facade->IsAlive(nullptr));
 	TestEqual(TEXT("AC-5 null target HealthPct=0"), H.Facade->GetHealthPct(nullptr), 0.f, 0.01f);
 
+	H.Teardown();
+	return true;
+}
+
+//-----------------------------------------------------------------------------
+// AC-6（audit B-1 修法验证）：Target 设 CritRate=1, CritMul=5，但 Facade 路径
+// 不读 Crit 属性 → 伤害 = Base × DefMul，不放大
+//   HP=1000, Atk=50, Def=0, Target.CritRate=1, Target.CritMul=5
+//   Facade 路径预期 50；如果错走 capture 会读到 Target.CritRate=1 → 250
+//-----------------------------------------------------------------------------
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FDaMouCombatFacadeCritIsolationTest,
+	"DaMou.Combat.Facade.CritIsolation",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDaMouCombatFacadeCritIsolationTest::RunTest(const FString& Parameters)
+{
+	using namespace DaMouCombatFacadeTests;
+	FHarness H;
+	if (!TestTrue(TEXT("Setup"), H.Setup(1000.f, 0.f))) { return false; }
+
+	// Target 自带必暴击属性（模拟意外配置）
+	H.TargetSet->InitCritRate(1.f);
+	H.TargetSet->InitCritMultiplier(5.f);
+
+	FDaMouDamageRequest Req;
+	Req.AttackPower = 50.f;
+	H.Facade->ApplyDamage(H.Target, Req);
+
+	// Facade 路径不应触发暴击：HP 1000-50=950（而非 1000-250=750）
+	TestEqual(TEXT("AC-6 Facade 路径绕过暴击：HP 1000→950"),
+		H.TargetSet->GetHealth(), 950.f, 0.5f);
 	H.Teardown();
 	return true;
 }

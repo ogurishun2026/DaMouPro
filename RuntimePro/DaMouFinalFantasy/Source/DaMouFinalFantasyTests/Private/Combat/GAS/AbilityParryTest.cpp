@@ -132,16 +132,37 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 bool FDaMouAbilityParryWindowClosedTest::RunTest(const FString& Parameters)
 {
 	using namespace DaMouAbilityParryTests;
-	FHarness H;
-	if (!TestTrue(TEXT("Setup"), H.Setup())) { return false; }
 
-	// 窗口默认不开
-	const float HpBefore = H.TargetSet->GetHealth();
-	H.TryActivate();
-	TestEqual(TEXT("AC-2 窗口未开 → 无伤害"),
-		H.TargetSet->GetHealth(), HpBefore, 0.01f);
+	// 子情况 A: 窗口从未开过
+	{
+		FHarness H;
+		if (!TestTrue(TEXT("Setup"), H.Setup())) { return false; }
 
-	H.Teardown();
+		const float HpBefore = H.TargetSet->GetHealth();
+		H.TryActivate();
+		TestEqual(TEXT("AC-2 窗口从未开 → 无伤害"),
+			H.TargetSet->GetHealth(), HpBefore, 0.01f);
+		H.Teardown();
+	}
+
+	// 子情况 B（audit M-2）: 窗口曾开过现已关闭 → cancel
+	{
+		FHarness H;
+		if (!TestTrue(TEXT("Setup"), H.Setup())) { return false; }
+
+		// 让窗口在"过去"，远离当前 World->GetTimeSeconds：
+		// Open 在 -1.0s、Close 在 -0.95s，相对当前时间已超过容差（1/60 ≈ 0.017s），
+		// 严苛模式 BufferMs=0 不缓冲，Ability 内 EvaluateParry(Now, Now) 必返回 false
+		const float Now = H.World->GetTimeSeconds();
+		H.ParryComp->OnParryWindowOpened(Now - 1.f);
+		H.ParryComp->OnParryWindowClosed(Now - 0.95f);
+
+		const float HpBefore = H.TargetSet->GetHealth();
+		H.TryActivate();
+		TestEqual(TEXT("AC-2 窗口关闭后 → 无伤害"),
+			H.TargetSet->GetHealth(), HpBefore, 0.01f);
+		H.Teardown();
+	}
 	return true;
 }
 

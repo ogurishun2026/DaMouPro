@@ -22,6 +22,13 @@ class UGameplayEffect;
  *   - 通过 ApplyDamage / IsAlive / GetHealthPct 等高层 API 操作
  *   - 不持有领域业务状态（AttributeSet 在 Character；战斗实例数据在 Ability/GE）
  *
+ * 实现策略（audit B-1 修法）：
+ *   ApplyDamage **不走 GE / Execution**，直接用 Foundation 层纯函数 Calculate
+ *   + ASC.ApplyModToAttribute(IncomingDamage, FinalDamage)：
+ *     - 避免 Execution capture Source.CritRate（Facade 无明确 Source，会读到 Target 自身）
+ *     - "系统伤害"语义干净：不触发暴击 / 不广播 GameplayCue / 不进 Active GE 列表
+ *     - 调用方需要 Cue 表现请自己 ASC->ExecuteGameplayCue，或走 Ability 路径
+ *
  * 模块归属：
  *   - 基类 UDaMouFacadeBase 在 DaMouCore（ADR-0012）
  *   - 本类放 DaMouCombat（ADR-0011 + ADR-0014 §8 实际做法）：依赖 GAS 头文件
@@ -43,28 +50,18 @@ public:
 	virtual FName GetFacadeName() const override { return TEXT("Combat"); }
 
 	/**
-	 * 默认伤害 GE class — Initialize 阶段或运行时由 Game 壳/系统注入；
-	 * ApplyDamage 走这个 GE Spec 路径触发 DamageExecution。
-	 *
-	 * 暴露 setter 让 GameInstance 在 Init 时绑定（规避 default-class 配置侵入 Core）。
-	 */
-	void SetDefaultDamageEffectClass(TSubclassOf<UGameplayEffect> InClass);
-
-	/**
 	 * 上层入口：对 Target Actor 施加伤害。
 	 *
 	 * 流程：
 	 *   1. Target 的 ASC 必须存在（IAbilitySystemInterface 派生），否则 return false
-	 *   2. 用 DefaultDamageEffectClass 构造 OutgoingSpec
-	 *   3. 通过 SetByCaller(Damage.Base) 注入 Request.AttackPower
-	 *   4. 若 Request.bIsParry 则同时注入 Damage.ParryMultiplier
-	 *   5. ApplyEffectSpecToSelf
+	 *   2. 取 Target.AttributeSet 读 Defense（其余暴击属性 Facade 路径不参与）
+	 *   3. DaMouDamageCalc::Calculate(Request, [Defense override, Crit=0])
+	 *   4. ASC.ApplyModToAttribute(IncomingDamage, FinalDamage)
+	 *      → AttributeSet.PostGameplayEffectExecute 接管扣 Health（同 GE 路径）
 	 *
-	 * 不走 Source.AttributeSet 的 CritRate / CritMultiplier capture —— 那是
-	 * Ability 触发路径的语义；Facade 层是"系统直接打伤害"（如脚本伤害、环境伤害、
-	 * 调试 cheat），暴击属性不参与。如需暴击效果，调用方应通过 Ability 路径。
+	 * 弹反语义保留：Request.bIsParry / ParryMultiplier 透传到纯函数 Calculate。
 	 *
-	 * 返回：是否成功 Apply（false = Target 无 ASC 或 GE class 未配置）
+	 * 返回：是否成功 Apply（false = Target 无 ASC / 无 AttributeSet / FinalDamage<=0）
 	 */
 	UFUNCTION(BlueprintCallable, Category = "DaMou|Combat")
 	bool ApplyDamage(AActor* TargetActor, const FDaMouDamageRequest& Request);
@@ -78,10 +75,6 @@ public:
 	float GetHealthPct(const AActor* TargetActor) const;
 
 private:
-	/** 默认 Damage GE class — Initialize 时注入或留空。 */
-	UPROPERTY()
-	TSubclassOf<UGameplayEffect> DefaultDamageEffectClass;
-
 	/** 取 ASC：通过 IAbilitySystemInterface 转发，封装 const_cast 细节。 */
 	static UAbilitySystemComponent* GetASC(const AActor* TargetActor);
 };

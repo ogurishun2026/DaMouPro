@@ -80,12 +80,14 @@ void UDaMouDamageExecution::Execute_Implementation(
 	}
 
 	// SetByCaller(Damage.ParryMultiplier) — UDaMouAbility_Parry 反击路径注入；
-	// 普通攻击不传，默认 0。值 > 1.0 视为弹反生效（damage-calc-003）。
+	// 普通攻击不传，GetSetByCallerMagnitude 找不到时返回 -1（哨兵）。
+	// audit M-1：原判定 > 1.0 让蓝图配 1.0 时静默退化为普通伤害；改为
+	// "tag 存在即视为弹反"（用 -1 哨兵区分"未注入"vs"注入了 1.0"）。
 	const float ParryMul = Spec.GetSetByCallerMagnitude(
 		DaMouCombatTags::Damage_ParryMultiplier,
 		/*WarnIfNotFound=*/false,
-		/*DefaultIfNotFound=*/0.f);
-	const bool  bIsParry = ParryMul > 1.f;
+		/*DefaultIfNotFound=*/-1.f);
+	const bool  bIsParry = ParryMul > 0.f;  // -1 哨兵 → false；任何 >= 0 的注入值都视为弹反
 
 	FDaMouDamageRequest Request;
 	Request.AttackPower    = BaseDamage;
