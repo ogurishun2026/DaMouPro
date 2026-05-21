@@ -20,6 +20,11 @@
 			"LoadingPhase": "Default"
 		},
 		{
+			"Name": "DaMouAI",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		},
+		{
 			"Name": "DaMouFinalFantasy",
 			"Type": "Runtime",
 			"LoadingPhase": "Default"

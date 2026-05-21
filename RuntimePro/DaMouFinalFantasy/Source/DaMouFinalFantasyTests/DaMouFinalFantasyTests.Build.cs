@@ -24,6 +24,7 @@ public class DaMouFinalFantasyTests : ModuleRules
 			"DaMouCore",
 			"DaMouCombat",
 			"DaMouWorld",
+			"DaMouAI",
 			"DaMouFinalFantasy"
 		});
 
