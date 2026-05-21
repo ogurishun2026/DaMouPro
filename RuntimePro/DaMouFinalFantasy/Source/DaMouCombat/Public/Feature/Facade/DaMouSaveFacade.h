@@ -75,7 +75,11 @@ public:
 
 	/**
 	 * 从 Character 抓取 snapshot。Character 必须实现 IAbilitySystemInterface
-	 * 且持有 UDaMouAttributeSet；任一缺失返回默认 snapshot + bSuccess=false。
+	 * 且持有 UDaMouAttributeSet；任一缺失返回 false。
+	 *
+	 * **失败语义**：返回 false 时 OutSnapshot 会被**重置为默认值**（Health=100/MaxHealth=100/...），
+	 * 不保留调用方传入的旧值。这是有意设计：让"没读到 = 给个安全默认"，
+	 * 但调用方仍应通过返回值判断成败，避免 silent 拿到默认 snapshot 后误以为是真数据。
 	 *
 	 * 不修改 Character 本身。
 	 */

@@ -117,6 +117,23 @@ DaMouCombat / DaMouWorld 不能反向被 DaMouCore include（见 ADR-0011），
 具体注册机制用 UE 反射 + ClassDefaultObject 查找，或显式 Module Startup 调
 `UDaMouGameInstance::RegisterCombatFacade(NewObject<UDaMouCombatFacadeImpl>(this))`。
 
+> **2026-05-21 落地说明**：当前阶段 UCombatFacade / UChapterFacade / UDaMouSaveFacade
+> 都暂以"具体 UCLASS 直接放下游模块（DaMouCombat / DaMouWorld）"的形式落地，
+> **未做接口/实现分离**。理由：
+> - 当前没有任何跨模块消费者：UI/Narrative/AI 模块还未建，Game 壳是唯一持有方
+> - GameInstance 直接 NewObject 具体类够用，无需注册机制
+> - 强行把 SaveFacade 接口放 Core 但实现放 Combat 会让"AttributeSet 拷贝"逻辑
+>   被一层抽象切开，YAGNI
+>
+> **迁移触发条件**：
+> 1. 首个非持有模块需要调用 Facade（UI 想 ApplyDamage / Narrative 想 BeginChapter）→ 抽 Core 接口
+> 2. 单测希望 mock Facade → 抽 Core 接口
+>
+> 关联实现：
+> - `DaMouCombat/Feature/Facade/CombatFacade.h` 注释里有同样说明
+> - `DaMouWorld/Feature/Facade/ChapterFacade.h` 暂直接派生 UDaMouFacadeBase
+> - `DaMouCombat/Feature/Facade/DaMouSaveFacade.h` 暂放 Combat 而非 Core（注释解释）
+
 ---
 
 ## 生命周期

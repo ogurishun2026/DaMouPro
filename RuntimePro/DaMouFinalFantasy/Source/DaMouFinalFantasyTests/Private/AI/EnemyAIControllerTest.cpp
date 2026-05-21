@@ -6,6 +6,7 @@
 #include "GameFramework/Pawn.h"
 #include "Core/Character/DaMouEnemyCharacter.h"
 #include "Core/Controller/DaMouEnemyAIController.h"
+#include "AI/EnemyAIControllerTest.h"  // 测试派生 ADaMouTestEnemyAIController
 
 // DaMouAI 模块骨架 + ADaMouEnemyAIController 占位测试。
 // 验证 Possess 后能拿到 Character，类型化访问 helper 工作。
@@ -94,5 +95,50 @@ bool FDaMouEnemyAIControllerNonDaMouPawnTest::RunTest(const FString& Parameters)
 
 	H.AICtrl->UnPossess();
 	H.Teardown();
+	return true;
+}
+
+//-----------------------------------------------------------------------------
+// AC-3（audit I-5）: virtual hook OnControlledCharacterPossessed 被派生收到
+//   用 ADaMouTestEnemyAIController（重写 hook，记录 PossessHookCount）。
+//   Possess(DaMouCharacter) → hook +1；Possess(nonDaMouPawn) → hook 不动。
+//-----------------------------------------------------------------------------
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FDaMouEnemyAIControllerVirtualHookTest,
+	"DaMou.AI.EnemyAIController.VirtualHook",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDaMouEnemyAIControllerVirtualHookTest::RunTest(const FString& Parameters)
+{
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+	if (!TestNotNull(TEXT("World"), World)) { return false; }
+
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ADaMouEnemyCharacter* Char = World->SpawnActor<ADaMouEnemyCharacter>(ADaMouEnemyCharacter::StaticClass(), Params);
+	ADaMouTestEnemyAIController* AICtrl = World->SpawnActor<ADaMouTestEnemyAIController>(ADaMouTestEnemyAIController::StaticClass(), Params);
+	if (!TestNotNull(TEXT("Char"), Char) || !TestNotNull(TEXT("AICtrl"), AICtrl))
+	{
+		World->DestroyWorld(false);
+		return false;
+	}
+	Char->DispatchBeginPlay();
+
+	TestEqual(TEXT("AC-3 初始 hook=0"), AICtrl->PossessHookCount, 0);
+
+	AICtrl->Possess(Char);
+	TestEqual(TEXT("AC-3 Possess Character → hook +1"), AICtrl->PossessHookCount, 1);
+	TestTrue(TEXT("AC-3 LastPossessedCharacter == Char"),
+		AICtrl->LastPossessedCharacter.Get() == Char);
+
+	AICtrl->UnPossess();
+
+	// Possess 非 DaMou pawn — hook 不应触发
+	APawn* RawPawn = World->SpawnActor<APawn>(APawn::StaticClass(), Params);
+	AICtrl->Possess(RawPawn);
+	TestEqual(TEXT("AC-3 非 DaMou Pawn → hook 不动"), AICtrl->PossessHookCount, 1);
+	AICtrl->UnPossess();
+
+	World->DestroyWorld(false);
 	return true;
 }

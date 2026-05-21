@@ -21,6 +21,8 @@ public class DaMouFinalFantasyTests : ModuleRules
 			"GameplayAbilities",
 			"GameplayTags",
 			"GameplayTasks",
+			"AIModule",
+			"NavigationSystem",
 			"DaMouCore",
 			"DaMouCombat",
 			"DaMouWorld",

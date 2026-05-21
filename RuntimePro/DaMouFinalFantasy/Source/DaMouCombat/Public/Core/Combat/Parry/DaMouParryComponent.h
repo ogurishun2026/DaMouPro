@@ -92,6 +92,12 @@ public:
 	 *     调 RefreshConsecutive(NowSec) 触发检查，或 OnParryInputStarted 内部自动检查
 	 *
 	 * 成功后广播 OnConsecutiveBumped(NewCount)；reset 不广播（避免噪音）。
+	 *
+	 * **LastSuccessTimeSec 在失败 reset 后保留旧值**（有意设计）：
+	 * 失败时只清零 ConsecutiveCount，不动 LastSuccessTimeSec。这是安全的因为
+	 * RefreshConsecutive 有 count<=0 early-return，count 为 0 时不会读
+	 * LastSuccessTimeSec；下次成功更新 LastSuccessTimeSec 到新时刻，超时窗口
+	 * 从新成功时刻重新计算。
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DaMou|Parry|Consecutive", meta = (ClampMin = "0.1"))
 	float ConsecutiveTimeoutSec = 3.f;

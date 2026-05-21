@@ -220,3 +220,42 @@ bool FDaMouSaveFacadeNullTargetTest::RunTest(const FString& Parameters)
 	H.Teardown();
 	return true;
 }
+
+//-----------------------------------------------------------------------------
+// AC-6（audit I-4）: Restore 顺序敏感 — MaxHealth 必须在 Health 之前 Restore
+//   构造：当前 MaxHealth=100, Health=50；Snap.MaxHealth=200, Snap.Health=180
+//   正确顺序（先 Max 后 Health）：Max→200 → Health 写 180 时 clamp 上限是 200 ✓
+//   错误顺序（先 Health 后 Max）：Health=180 写入时 Max 仍为 100，被 clamp 到 100
+//
+//   本 AC 验证实现走的是正确顺序：Snap.Health=180 应完整保留，不被 clamp。
+//-----------------------------------------------------------------------------
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FDaMouSaveFacadeRestoreOrderTest,
+	"DaMou.Combat.SaveFacade.RestoreOrderSensitive",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDaMouSaveFacadeRestoreOrderTest::RunTest(const FString& Parameters)
+{
+	using namespace DaMouSaveFacadeTests;
+	FHarness H;
+	if (!TestTrue(TEXT("Setup"), H.Setup())) { return false; }
+
+	// 当前 MaxHealth=100（Setup 走默认）
+	H.Set->InitMaxHealth(100.f);
+	H.Set->InitHealth(50.f);
+
+	// Snap 要求把 MaxHealth 提到 200、Health 提到 180
+	FDaMouCharacterSaveSnapshot Snap;
+	Snap.MaxHealth = 200.f;
+	Snap.Health    = 180.f;
+	H.Facade->RestoreCharacterSnapshot(H.Char, Snap);
+
+	// 如果顺序正确：Health=180（< MaxHealth=200，clamp 不触发）
+	// 如果顺序错误：Health 写入时 Max 仍为 100 → 被 clamp 到 100
+	TestEqual(TEXT("AC-6 Health=180 完整保留（证明先 Restore MaxHealth）"),
+		H.Set->GetHealth(), 180.f);
+	TestEqual(TEXT("AC-6 MaxHealth=200"), H.Set->GetMaxHealth(), 200.f);
+
+	H.Teardown();
+	return true;
+}
