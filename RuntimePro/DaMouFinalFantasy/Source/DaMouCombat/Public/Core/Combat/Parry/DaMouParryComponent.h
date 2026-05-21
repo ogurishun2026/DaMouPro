@@ -1,0 +1,85 @@
+// Copyright DaMouFinalFantasy. All Rights Reserved.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/ActorComponent.h"
+#include "DaMouParryComponent.generated.h"
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FDaMouParrySuccessSignature);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FDaMouParryFailedSignature);
+
+/**
+ * 弹反组件（Story-003）。
+ *
+ * 职责：持窗口状态 + 收 AnimNotify / 输入两端事件 + 判定 + 广播结果。
+ * 不持帧判定逻辑（在 DaMouCore Foundation/DaMouParryJudgment.h 纯函数）。
+ *
+ * 设计权衡（ADR-0003 §Decision + Story-003 ACR）：
+ *   - **不缓冲弹反输入**：ETriggerEvent::Started 触发 OnParryInputStarted，
+ *     直接调纯函数判定，结果立即广播。Buffer 缓冲只用于"普攻 50ms / 闪避 83ms"。
+ *   - **严苛模式开关 bStrictMode**：true 时 BufferWindowMs=0，输入必须在窗口内
+ *     且零延迟；false 时允许 83ms 缓冲，但本组件当前不持 InputTime 队列，
+ *     缓冲场景由调用方（未来 Input Buffer State Machine）注入 InputTime。
+ *   - **窗口状态由外部驱动**：AnimNotify NotifyBegin → OnParryWindowOpened，
+ *     NotifyEnd → OnParryWindowClosed。本组件不监听 AnimInstance 自动接 Notify
+ *     （那是 Story-004 / ADR-0003 美术资产层的事）。
+ *
+ * 暴露入口：
+ *   - OnParryWindowOpened(WorldSeconds)   ← AnimNotify
+ *   - OnParryWindowClosed(WorldSeconds)   ← AnimNotify
+ *   - OnParryInputStarted(InputTimeSec)   ← ETriggerEvent::Started（外部传时间戳避免 Tick）
+ *   - EvaluateParry(InputTimeSec, NowSec) → bool（测试可独立调，不依赖 World）
+ */
+UCLASS(ClassGroup = (DaMou), meta = (BlueprintSpawnableComponent))
+class DAMOUCOMBAT_API UDaMouParryComponent : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:
+	UDaMouParryComponent();
+
+	/**
+	 * 严苛模式：true=不缓冲（BufferMs=0），false=83ms 缓冲。
+	 * 默认严苛，符合 ADR-0003 §Decision "弹反输入不经过 Input Buffer"。
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DaMou|Parry")
+	bool bStrictMode = true;
+
+	//~ 窗口生命周期（由 AnimNotify 调用，传入 World->GetTimeSeconds）
+	UFUNCTION(BlueprintCallable, Category = "DaMou|Parry")
+	void OnParryWindowOpened(float WorldSeconds);
+
+	UFUNCTION(BlueprintCallable, Category = "DaMou|Parry")
+	void OnParryWindowClosed(float WorldSeconds);
+
+	//~ 输入入口（由 EnhancedInput Started 调用）
+	UFUNCTION(BlueprintCallable, Category = "DaMou|Parry")
+	void OnParryInputStarted(float InputTimeSec, float NowSec);
+
+	/**
+	 * 纯逻辑入口（测试 + 业务复用）：返回是否判定为弹反成功。
+	 * 不广播事件，不修改状态；让 OnParryInputStarted 处理广播。
+	 */
+	UFUNCTION(BlueprintPure, Category = "DaMou|Parry")
+	bool EvaluateParry(float InputTimeSec, float NowSec) const;
+
+	/** 当前窗口是否开启（由 NotifyBegin/NotifyEnd 切换） */
+	UFUNCTION(BlueprintPure, Category = "DaMou|Parry")
+	bool IsParryWindowOpen() const { return bWindowOpen; }
+
+	/** 暴露最后一次窗口边界（调试/UI 用） */
+	float GetWindowStartTime() const { return WindowStartSec; }
+	float GetWindowEndTime() const   { return WindowEndSec; }
+
+	UPROPERTY(BlueprintAssignable, Category = "DaMou|Parry")
+	FDaMouParrySuccessSignature OnParrySuccess;
+
+	UPROPERTY(BlueprintAssignable, Category = "DaMou|Parry")
+	FDaMouParryFailedSignature OnParryFailed;
+
+private:
+	bool  bWindowOpen   = false;
+	float WindowStartSec = 0.f;
+	float WindowEndSec   = 0.f;
+};
