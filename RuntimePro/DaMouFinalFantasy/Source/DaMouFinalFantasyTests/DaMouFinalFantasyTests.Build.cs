@@ -23,6 +23,7 @@ public class DaMouFinalFantasyTests : ModuleRules
 			"GameplayTasks",
 			"DaMouCore",
 			"DaMouCombat",
+			"DaMouWorld",
 			"DaMouFinalFantasy"
 		});
 
