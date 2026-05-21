@@ -14,6 +14,15 @@ ADaMouCharacterBase::ADaMouCharacterBase()
 	AbilitySystem = CreateDefaultSubobject<UAbilitySystemComponent>(TEXT("AbilitySystem"));
 	AttributeSet  = CreateDefaultSubobject<UDaMouAttributeSet>(TEXT("Attributes"));
 
+	// 立即把 AttributeSet 注册到 ASC 的 SpawnedAttributes —— 必须在构造器里做，
+	// 不能延后到 BeginPlay：派生类或装备系统可能在 PostInitializeComponents
+	// 阶段就 ApplyGameplayEffect（出生 buff / 装备 GE），那时若未注册，
+	// PostGameplayEffectExecute 静默不触发，伤害/buff 丢失且零 warning。
+	if (AttributeSet)
+	{
+		AbilitySystem->AddAttributeSetSubobject(AttributeSet.Get());
+	}
+
 	// 单机阶段：不 Replicate。未来联机时改 ReplicationMode + bReplicates，统一在此处。
 	AbilitySystem->SetIsReplicated(false);
 	bReplicates = false;
@@ -33,14 +42,8 @@ void ADaMouCharacterBase::BeginPlay()
 		return;
 	}
 
-	// AttributeSet 作为 Character 的 default subobject 不会自动注册到 ASC 的
-	// SpawnedAttributes 列表，必须显式挂上，否则 GE 修改属性时 ASC 找不到目标，
-	// 整个 PostGameplayEffectExecute 路径不会被触发。
-	if (AttributeSet)
-	{
-		AbilitySystem->AddAttributeSetSubobject(AttributeSet.Get());
-	}
-
+	// AttributeSet 注册已在构造器里完成（GE Apply 不依赖 BeginPlay 时机）。
+	// 这里只串 OwnerActor/AvatarActor 链 + 发默认 ability 列表。
 	// OwnerActor==AvatarActor==self：ADR-0014 §Open Items 阶段决策。
 	AbilitySystem->InitAbilityActorInfo(this, this);
 

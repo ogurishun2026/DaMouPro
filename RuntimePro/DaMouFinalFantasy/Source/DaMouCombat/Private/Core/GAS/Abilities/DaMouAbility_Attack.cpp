@@ -40,11 +40,13 @@ void UDaMouAbility_Attack::ActivateAbility(
 	UAbilitySystemComponent* TargetASC = GetAttackTargetASC(TriggerEventData);
 	if (!TargetASC || !DamageEffectClass)
 	{
+		// 无目标 / 无 GE class 是失败路径，不是正常结束 —— 走 Cancelled 让上层
+		// OnAbilityCancelled 监听（反馈动画、输入 buffer 清理）能收到正确信号。
 		UE_LOG(LogDaMouCombat, Verbose,
-			TEXT("Ability_Attack: skip apply (TargetASC=%s, DamageEffectClass=%s)"),
+			TEXT("Ability_Attack: cancel (TargetASC=%s, DamageEffectClass=%s)"),
 			TargetASC ? TEXT("ok") : TEXT("null"),
 			DamageEffectClass ? TEXT("ok") : TEXT("null"));
-		EndAbility(Handle, ActorInfo, ActivationInfo, false, false);
+		EndAbility(Handle, ActorInfo, ActivationInfo, /*bReplicateEndAbility=*/false, /*bWasCancelled=*/true);
 		return;
 	}
 
@@ -52,7 +54,7 @@ void UDaMouAbility_Attack::ActivateAbility(
 	if (!SpecHandle.IsValid())
 	{
 		UE_LOG(LogDaMouCombat, Warning, TEXT("Ability_Attack: MakeOutgoingGameplayEffectSpec returned invalid handle"));
-		EndAbility(Handle, ActorInfo, ActivationInfo, false, false);
+		EndAbility(Handle, ActorInfo, ActivationInfo, /*bReplicateEndAbility=*/false, /*bWasCancelled=*/true);
 		return;
 	}
 
@@ -61,5 +63,5 @@ void UDaMouAbility_Attack::ActivateAbility(
 
 	TargetASC->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
 
-	EndAbility(Handle, ActorInfo, ActivationInfo, false, false);
+	EndAbility(Handle, ActorInfo, ActivationInfo, /*bReplicateEndAbility=*/false, /*bWasCancelled=*/false);
 }
