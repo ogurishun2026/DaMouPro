@@ -44,6 +44,7 @@ namespace DaMouAbilityAttackTests
 		ADaMouEnemyCharacter*    Target = nullptr;
 		UAbilitySystemComponent* SourceASC = nullptr;
 		UAbilitySystemComponent* TargetASC = nullptr;
+		UDaMouAttributeSet*      SourceSet = nullptr;  // damage-calc-002：测 Crit 路径需暴露 Source 端
 		UDaMouAttributeSet*      TargetSet = nullptr;
 		FGameplayAbilitySpecHandle AttackHandle;
 
@@ -64,8 +65,9 @@ namespace DaMouAbilityAttackTests
 
 			SourceASC = Source->GetAbilitySystemComponent();
 			TargetASC = Target->GetAbilitySystemComponent();
+			SourceSet = Source->GetAttributeSet();
 			TargetSet = Target->GetAttributeSet();
-			if (!SourceASC || !TargetASC || !TargetSet) { return false; }
+			if (!SourceASC || !TargetASC || !SourceSet || !TargetSet) { return false; }
 
 			TargetSet->InitDefense(TgtDefense);
 			TargetSet->InitMaxHealth(TgtHealth);
@@ -133,6 +135,7 @@ namespace DaMouAbilityAttackTests
 //   AC-4 NoTarget_DoesNotApplyDamage    — EventData 无 Target，Health 不变
 //   AC-5 MissingSetByCaller_DoesNotApply — DamageExecution 直接 ApplySpec 不传 SetByCaller，Health 不变
 //   AC-6 TriggersGameplayCueOnTarget    — Target 通过 IGameplayCueInterface 收到 GameplayCue.Damage.Hit
+//   AC-7 CritRate1_ExecutionAppliesCritMultiplier — Source CritRate=1 → Execution capture 路径放大伤害
 //-----------------------------------------------------------------------------
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FDaMouAbilityAttackTest,
@@ -227,6 +230,27 @@ bool FDaMouAbilityAttackTest::RunTest(const FString& Parameters)
 			H.Target->GetReceivedCueCount() > 0);
 		TestTrue(TEXT("AC-6 LastReceivedCueTag == GameplayCue.Damage.Hit"),
 			H.Target->GetLastReceivedCueTag() == DaMouCombatTags::GameplayCue_Damage_Hit);
+		H.Teardown();
+	}
+
+	// AC-7: Source CritRate=1 + CritMultiplier=3 → Execution capture 路径放大伤害
+	//        Def=0, Base=50, Crit=3x → FinalDamage = 150（clamp 到 Health=0）
+	//        与 AC-2 同基线对比：AC-2 用默认 CritRate=0 扣 50；这里扣 ≥100（HP=100 应 clamp 到 0）
+	//        覆盖 audit M-1：CritRate/CritMultiplier 的 capture 路径在 Execution 真实生效。
+	{
+		FAbilityHarness H;
+		if (!TestTrue(TEXT("AC-7 harness setup"), H.Setup(/*Def=*/0.f, /*Hp=*/100.f, /*Base=*/50.f))) { return false; }
+
+		// Source 端注入暴击属性：CritRate=1 必触发；Multiplier=3 应让 Final=150
+		H.SourceSet->InitCritRate(1.f);
+		H.SourceSet->InitCritMultiplier(3.f);
+
+		const bool bActivated = H.TryActivateAttack();
+		TestTrue(TEXT("AC-7 TryActivate 成功"), bActivated);
+
+		// 暴击伤害 150 > Hp 100 → clamp 到 0；同时区别于 AC-2 的 50（证明 capture 生效）
+		TestEqual(TEXT("AC-7 暴击伤害 clamp 到 Health=0"),
+			H.TargetSet->GetHealth(), 0.f, 0.01f);
 		H.Teardown();
 	}
 

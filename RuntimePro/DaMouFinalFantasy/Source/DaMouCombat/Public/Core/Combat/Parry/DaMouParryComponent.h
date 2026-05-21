@@ -60,6 +60,10 @@ public:
 	/**
 	 * 纯逻辑入口（测试 + 业务复用）：返回是否判定为弹反成功。
 	 * 不广播事件，不修改状态；让 OnParryInputStarted 处理广播。
+	 *
+	 * Invariant：bWindowOpen=true 时 WindowEndSec 是 FLT_MAX 哨兵（窗口尚未关闭，
+	 * 真正的 End 由 NotifyEnd 回填）。所以 IsInParryWindow 在窗口开启期间
+	 * 永远以 InputTime >= Start 通过；NowSec 参数仅用于缓冲判定。
 	 */
 	UFUNCTION(BlueprintPure, Category = "DaMou|Parry")
 	bool EvaluateParry(float InputTimeSec, float NowSec) const;

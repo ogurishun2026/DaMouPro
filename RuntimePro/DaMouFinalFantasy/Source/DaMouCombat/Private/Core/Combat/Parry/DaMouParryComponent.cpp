@@ -13,7 +13,9 @@ void UDaMouParryComponent::OnParryWindowOpened(float WorldSeconds)
 {
 	bWindowOpen    = true;
 	WindowStartSec = WorldSeconds;
-	WindowEndSec   = WorldSeconds;  // 临时与 Start 相同；NotifyEnd 时再更新真正的 End
+	// 哨兵：窗口开启期间 End 暂设为 +∞，让 EvaluateParry 在 bWindowOpen=true
+	// 路径只看 Start。NotifyEnd 时才回填真正的 End。
+	WindowEndSec   = TNumericLimits<float>::Max();
 	UE_LOG(LogDaMouCombat, Verbose, TEXT("Parry window opened at %.3fs"), WorldSeconds);
 }
 
@@ -28,9 +30,10 @@ void UDaMouParryComponent::OnParryWindowClosed(float WorldSeconds)
 
 bool UDaMouParryComponent::EvaluateParry(float InputTimeSec, float NowSec) const
 {
-	// 窗口判定：InputTime 是否落在 [WindowStart, WindowEnd + 1帧容差] 内
-	const float EffectiveEnd = bWindowOpen ? NowSec : WindowEndSec;  // 窗口仍开启时用 NowSec 当末尾
-	if (DaMouParryJudgment::IsInParryWindow(InputTimeSec, WindowStartSec, EffectiveEnd))
+	// 窗口判定：
+	//   - bWindowOpen=true ：WindowEndSec 是 FLT_MAX 哨兵，任何 InputTime >= Start 都通过
+	//   - bWindowOpen=false：用 NotifyEnd 记录的真实 WindowEndSec + 1帧容差
+	if (DaMouParryJudgment::IsInParryWindow(InputTimeSec, WindowStartSec, WindowEndSec))
 	{
 		return true;
 	}
