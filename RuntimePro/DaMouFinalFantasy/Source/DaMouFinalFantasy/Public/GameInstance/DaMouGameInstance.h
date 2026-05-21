@@ -7,6 +7,7 @@
 #include "DaMouGameInstance.generated.h"
 
 class UGameAppFacade;
+class UCombatFacade;
 
 /**
  * 项目主 GameInstance。跨 World 持久（PIE / 切关卡都同一实例）。
@@ -32,7 +33,14 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "DaMou|Facade")
 	UGameAppFacade* GetGameAppFacade() const { return GameAppFacade; }
 
+	/** 战斗系统 Facade 入口（ADR-0014 §8 / ADR-0012 §8） */
+	UFUNCTION(BlueprintCallable, Category = "DaMou|Facade")
+	UCombatFacade* GetCombatFacade() const { return CombatFacade; }
+
 private:
 	UPROPERTY()
 	TObjectPtr<UGameAppFacade> GameAppFacade = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<UCombatFacade> CombatFacade = nullptr;
 };

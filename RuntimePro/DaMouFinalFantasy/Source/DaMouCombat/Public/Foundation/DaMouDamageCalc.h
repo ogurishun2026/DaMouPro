@@ -4,11 +4,12 @@
 
 #include "CoreMinimal.h"
 #include "Templates/Function.h"
+#include "DaMouDamageCalc.generated.h"
 
 /**
  * 伤害类型（ADR-0007）。后续 Story-002 暴击 / Story-003 弹反扩展时用。
  */
-UENUM()
+UENUM(BlueprintType)
 enum class EDaMouDamageType : uint8
 {
 	Physical,
@@ -23,11 +24,22 @@ enum class EDaMouDamageType : uint8
  *   - 无状态：所有上下文由调用方传入
  *   - 纯数据：值类型，无 UObject 反射
  *   - 与 GAS 解耦：DamageCalc 不依赖 ASC / GE Spec
+ *
+ * USTRUCT(BlueprintType)：暴露给 UFUNCTION(BlueprintCallable) 入参，让 Facade
+ * 接口能直接传 Request struct（CombatFacade::ApplyDamage 用）。
  */
+USTRUCT(BlueprintType)
 struct DAMOUCOMBAT_API FDaMouDamageRequest
 {
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DaMou|Damage")
 	float AttackPower = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DaMou|Damage")
 	float DefenseStat = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DaMou|Damage")
 	EDaMouDamageType Type = EDaMouDamageType::Physical;
 
 	/**
@@ -37,7 +49,10 @@ struct DAMOUCOMBAT_API FDaMouDamageRequest
 	 *
 	 * 当前阶段从 AttributeSet capture，未来支持装备/buff 时仍由调用方注入。
 	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DaMou|Damage")
 	float CritRate = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DaMou|Damage")
 	float CritMultiplier = 1.f;
 
 	/**
@@ -50,20 +65,37 @@ struct DAMOUCOMBAT_API FDaMouDamageRequest
 	 * 调用方约定：bIsParry 仅在 UDaMouAbility_Parry 反击路径中由 Ability 显式注入
 	 * （走 SetByCaller(Parry.Active) 或直接传 Request）；DamageExecution 不 capture。
 	 */
-	bool  bIsParry         = false;
-	float ParryMultiplier  = 2.5f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DaMou|Damage")
+	bool  bIsParry = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DaMou|Damage")
+	float ParryMultiplier = 2.5f;
 };
 
 /**
  * 伤害结果 — 计算函数返回。携带最终伤害 + 中间量便于审计/HUD 显示。
  */
+USTRUCT(BlueprintType)
 struct DAMOUCOMBAT_API FDaMouDamageResult
 {
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "DaMou|Damage")
 	float FinalDamage = 0.f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "DaMou|Damage")
 	float BaseDamage = 0.f;          // 防御减免后的基础伤害（无暴击/弹反加成）
+
+	UPROPERTY(BlueprintReadOnly, Category = "DaMou|Damage")
 	float DefenseMultiplier = 1.f;   // [0.1, 1.0]
+
+	UPROPERTY(BlueprintReadOnly, Category = "DaMou|Damage")
 	EDaMouDamageType Type = EDaMouDamageType::Physical;
+
+	UPROPERTY(BlueprintReadOnly, Category = "DaMou|Damage")
 	bool bIsCritical = false;
+
+	UPROPERTY(BlueprintReadOnly, Category = "DaMou|Damage")
 	bool bIsParry = false;
 };
 
