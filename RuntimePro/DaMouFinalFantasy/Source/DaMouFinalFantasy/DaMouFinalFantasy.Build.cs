@@ -15,7 +15,11 @@ public class DaMouFinalFantasy : ModuleRules
 			"Engine",
 			"InputCore",
 			"EnhancedInput",
-			"DaMouCore"
+			"GameplayAbilities",
+			"GameplayTags",
+			"GameplayTasks",
+			"DaMouCore",
+			"DaMouCombat"
 		});
 
 		PrivateDependencyModuleNames.AddRange(new string[] { });
