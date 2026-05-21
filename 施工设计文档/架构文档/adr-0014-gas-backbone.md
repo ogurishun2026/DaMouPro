@@ -89,6 +89,11 @@ Input.Action.Attack      # （可选）和 Enhanced Input 桥接
 
 Tag 集中在 `DaMouCore/Public/Foundation/DaMouGameplayTags.h` 声明，避免散落。
 
+> **2026-05-21 落地说明**：当前阶段所有使用方都在 Combat 模块，集中表暂存
+> `DaMouCombat/Public/Foundation/DaMouCombatTags.h`，避免 Core 持有不存在的
+> 下游引用。当首个非 Combat 模块（UI/Narrative/AI/World）需要引用 GameplayTag
+> 时，整体平迁到 DaMouCore 的 `DaMouGameplayTags.h`。
+
 ### 6. Prediction 边界
 
 **当前阶段（单机）**：所有 Ability `bIsLocallyExecutable = true`，不开 Prediction。
