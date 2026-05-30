@@ -163,6 +163,39 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "DaMou|Dialogue")
 	void MakeChoice(int32 ChoiceIndex);
 
+	/**
+	 * 序列化对话状态到存档数据（Story-004）。
+	 * 用于存档时保存当前对话进度。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "DaMou|Dialogue|Save")
+	void SerializeDialogue(FDaMouDialogueSaveData& OutSaveData) const;
+
+	/**
+	 * 反序列化存档数据恢复对话状态（Story-004）。
+	 * @return 是否成功恢复（节点不存在时返回 false）
+	 */
+	UFUNCTION(BlueprintCallable, Category = "DaMou|Dialogue|Save")
+	bool DeserializeDialogue(const FDaMouDialogueSaveData& InSaveData);
+
+	/**
+	 * 获取对话历史（Story-004）。
+	 */
+	UFUNCTION(BlueprintPure, Category = "DaMou|Dialogue|History")
+	const TArray<FDaMouDialogueHistoryEntry>& GetDialogueHistory() const { return History; }
+
+	/**
+	 * 获取与指定NPC的对话次数（Story-004）。
+	 */
+	UFUNCTION(BlueprintPure, Category = "DaMou|Dialogue|History")
+	int32 GetDialogueCount(const FString& NPCID) const;
+
+	/**
+	 * 设置当前NPC ID（Story-004）。
+	 * 应在 StartDialogue 之前调用，用于追踪对话次数。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "DaMou|Dialogue|History")
+	void SetCurrentNPCID(const FString& NPCID);
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
@@ -205,6 +238,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DaMou|Dialogue|TextDisplay", meta = (ClampMin = "0"))
 	float AutoAdvanceDelay = 3.f;
 
+	/** 历史记录上限（Story-004，防止内存溢出） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DaMou|Dialogue|History", meta = (ClampMin = "10"))
+	int32 MaxHistoryEntries = 100;
+
 private:
 	/** 当前节点 ID */
 	UPROPERTY()
@@ -220,4 +257,15 @@ private:
 
 	/** 自动前进计时器（Story-002） */
 	float AutoAdvanceTimer = 0.f;
+
+	/** 对话历史（Story-004） */
+	UPROPERTY()
+	TArray<FDaMouDialogueHistoryEntry> History;
+
+	/** NPC对话次数映射（Story-004） */
+	UPROPERTY()
+	TMap<FString, int32> DialogueCountMap;
+
+	/** 当前NPC ID（用于对话结束时记录次数） */
+	FString CurrentNPCID;
 };

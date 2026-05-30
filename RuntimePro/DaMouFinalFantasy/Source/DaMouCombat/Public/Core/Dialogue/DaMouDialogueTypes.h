@@ -146,3 +146,49 @@ struct DAMOUCOMBAT_API FDialogueNode : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dialogue|Effect")
 	TArray<FDaMouDialogueEffect> NodeEffects;
 };
+
+/**
+ * 对话历史条目（Story-004 History）。
+ */
+USTRUCT(BlueprintType)
+struct DAMOUCOMBAT_API FDaMouDialogueHistoryEntry
+{
+	GENERATED_BODY()
+
+	/** 节点ID */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dialogue|History")
+	FString NodeID;
+
+	/** 玩家选择的选项文本（如果玩家做了选择） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dialogue|History")
+	FText PlayerChoiceText;
+
+	/** 游戏内时间戳 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dialogue|History")
+	float Timestamp = 0.f;
+
+	/** 触发过的效果列表 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dialogue|History")
+	TArray<FDaMouDialogueEffect> TriggeredEffects;
+};
+
+/**
+ * 对话状态存档数据（Story-004 Save/Load）。
+ */
+USTRUCT(BlueprintType)
+struct DAMOUCOMBAT_API FDaMouDialogueSaveData
+{
+	GENERATED_BODY()
+
+	/** 当前对话节点ID */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dialogue|Save")
+	FString CurrentNodeID;
+
+	/** 对话历史 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dialogue|Save")
+	TArray<FDaMouDialogueHistoryEntry> History;
+
+	/** NPC对话次数映射（NPC ID → 对话次数） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dialogue|Save")
+	TMap<FString, int32> DialogueCountMap;
+};

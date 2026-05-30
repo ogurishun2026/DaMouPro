@@ -95,6 +95,13 @@ void UDaMouDialogueManagerComponent::StartDialogue(const FString& StartNodeID)
 	bIsInDialogue = true;
 	AutoAdvanceTimer = 0.f;
 
+	// 从起始节点获取NPC ID（如果SpeakerID不是Player）
+	// 如果需要特定NPC对话，调用 SetCurrentNPCID 设置
+	if (StartNode->SpeakerID != TEXT("Player"))
+	{
+		CurrentNPCID = StartNode->SpeakerID;
+	}
+
 	// 初始化文本显示状态（Story-002）
 	TextDisplayState.FullText = StartNode->DisplayText;
 	TextDisplayState.DisplayedCharCount = 0;
@@ -201,6 +208,21 @@ void UDaMouDialogueManagerComponent::EndDialogue()
 	if (!bIsInDialogue)
 	{
 		return;
+	}
+
+	// 增加NPC对话次数（Story-004）
+	if (!CurrentNPCID.IsEmpty())
+	{
+		if (int32* Count = DialogueCountMap.Find(CurrentNPCID))
+		{
+			*Count = *Count + 1;
+		}
+		else
+		{
+			DialogueCountMap.Add(CurrentNPCID, 1);
+		}
+		UE_LOG(LogDaMouDialogue, Verbose, TEXT("[Dialogue] %s EndDialogue, NPC='%s', Count=%d"),
+			*GetOwner()->GetName(), *CurrentNPCID, GetDialogueCount(CurrentNPCID));
 	}
 
 	bIsInDialogue = false;
@@ -321,8 +343,22 @@ void UDaMouDialogueManagerComponent::MakeChoice(int32 ChoiceIndex)
 
 	const FDialogueChoice& Choice = Available[ChoiceIndex];
 
-	UE_LOG(LogDaMouDialogue, Verbose, TEXT("[Dialogue] %s MakeChoice: Index=%d, Target='%s', Effects=%d"),
-		*GetOwner()->GetName(), ChoiceIndex, *Choice.TargetNodeID, Choice.Effects.Num());
+	// 记录历史（Story-004）
+	FDaMouDialogueHistoryEntry Entry;
+	Entry.NodeID = CurrentNodeID;
+	Entry.PlayerChoiceText = Choice.ChoiceText;
+	Entry.Timestamp = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
+	Entry.TriggeredEffects = Choice.Effects;
+	History.Add(Entry);
+
+	// 限制历史数量（Story-004）
+	if (History.Num() > MaxHistoryEntries)
+	{
+		History.RemoveAt(0, History.Num() - MaxHistoryEntries);
+	}
+
+	UE_LOG(LogDaMouDialogue, Verbose, TEXT("[Dialogue] %s MakeChoice: Index=%d, Target='%s', Effects=%d, HistoryCount=%d"),
+		*GetOwner()->GetName(), ChoiceIndex, *Choice.TargetNodeID, Choice.Effects.Num(), History.Num());
 
 	// 执行选项效果（Story-003）
 	for (const FDaMouDialogueEffect& Effect : Choice.Effects)
@@ -350,4 +386,67 @@ void UDaMouDialogueManagerComponent::MakeChoice(int32 ChoiceIndex)
 	TextDisplayState.bIsComplete = false;
 
 	OnDialogueNodeChanged.Broadcast(*Next);
+}
+
+void UDaMouDialogueManagerComponent::SerializeDialogue(FDaMouDialogueSaveData& OutSaveData) const
+{
+	OutSaveData.CurrentNodeID = CurrentNodeID;
+	OutSaveData.History = History;
+	OutSaveData.DialogueCountMap = DialogueCountMap;
+
+	UE_LOG(LogDaMouDialogue, Verbose, TEXT("[Dialogue] %s SerializeDialogue: NodeID='%s', HistoryCount=%d"),
+		*GetOwner()->GetName(), *CurrentNodeID, History.Num());
+}
+
+bool UDaMouDialogueManagerComponent::DeserializeDialogue(const FDaMouDialogueSaveData& InSaveData)
+{
+	// 恢复历史
+	History = InSaveData.History;
+	DialogueCountMap = InSaveData.DialogueCountMap;
+
+	// 恢复当前节点（如果存在）
+	if (!InSaveData.CurrentNodeID.IsEmpty())
+	{
+		FDialogueNode* Node = DialogueTable ? DialogueTable->FindRow<FDialogueNode>(FName(InSaveData.CurrentNodeID), nullptr) : nullptr;
+		if (Node)
+		{
+			CurrentNodeID = InSaveData.CurrentNodeID;
+			bIsInDialogue = true;
+			TextDisplayState.FullText = Node->DisplayText;
+			TextDisplayState.DisplayedCharCount = Node->DisplayText.Len();
+			TextDisplayState.RemainingDelay = 0.f;
+			TextDisplayState.bIsComplete = true;
+
+			UE_LOG(LogDaMouDialogue, Log, TEXT("[Dialogue] %s DeserializeDialogue: Restored NodeID='%s'"), *GetOwner()->GetName(), *CurrentNodeID);
+			OnDialogueNodeChanged.Broadcast(*Node);
+			return true;
+		}
+		else
+		{
+			UE_LOG(LogDaMouDialogue, Warning, TEXT("[Dialogue] %s DeserializeDialogue: Node '%s' not found, dialogue not restored"),
+				*GetOwner()->GetName(), *InSaveData.CurrentNodeID);
+			CurrentNodeID = TEXT("");
+			bIsInDialogue = false;
+			return false;
+		}
+	}
+
+	CurrentNodeID = TEXT("");
+	bIsInDialogue = false;
+	return true;
+}
+
+int32 UDaMouDialogueManagerComponent::GetDialogueCount(const FString& NPCID) const
+{
+	if (const int32* Count = DialogueCountMap.Find(NPCID))
+	{
+		return *Count;
+	}
+	return 0;
+}
+
+void UDaMouDialogueManagerComponent::SetCurrentNPCID(const FString& NPCID)
+{
+	CurrentNPCID = NPCID;
+	UE_LOG(LogDaMouDialogue, Verbose, TEXT("[Dialogue] %s SetCurrentNPCID: NPC='%s'"), *GetOwner()->GetName(), *NPCID);
 }
