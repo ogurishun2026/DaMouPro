@@ -6,6 +6,8 @@
 #include "Foundation/DaMouLog.h"
 #include "AbilitySystemBlueprintLibrary.h"
 #include "AbilitySystemComponent.h"
+#include "Abilities/Tasks/AbilityTask_PlayMontageAndWait.h"
+#include "Animation/AnimMontage.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "GameplayEffect.h"
@@ -59,6 +61,16 @@ void UDaMouAbility_Parry::ActivateAbility(
 		UE_LOG(LogDaMouCombat, Verbose, TEXT("Ability_Parry: outside window — cancel"));
 		EndAbility(Handle, ActorInfo, ActivationInfo, false, /*bWasCancelled=*/true);
 		return;
+	}
+
+	// Parry 命中窗口才播 Montage（与 Attack 不同：Attack 一律播）
+	if (ParrySuccessMontage && Avatar)
+	{
+		if (UAbilityTask_PlayMontageAndWait* Task = UAbilityTask_PlayMontageAndWait::CreatePlayMontageAndWaitProxy(
+			this, NAME_None, ParrySuccessMontage, /*Rate=*/1.f))
+		{
+			Task->ReadyForActivation();
+		}
 	}
 
 	// 2) Apply 反击 GE（如果 Target 和 GE class 都齐全）

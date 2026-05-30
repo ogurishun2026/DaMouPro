@@ -1,6 +1,7 @@
 // Copyright DaMouFinalFantasy. All Rights Reserved.
 
 #include "Core/GAS/DaMouAttributeSet.h"
+#include "Core/Character/DaMouCharacterBase.h"
 #include "Foundation/DaMouLog.h"
 #include "GameplayEffectExtension.h"
 #include "Net/UnrealNetwork.h"
@@ -73,6 +74,17 @@ void UDaMouAttributeSet::PostGameplayEffectExecute(const FGameplayEffectModCallb
 			UE_LOG(LogDaMouDamage, Log,
 				TEXT("Damage applied: %.1f, Health %.1f -> %.1f"),
 				LocalDamage, OldHealth, GetHealth());
+
+			// 路由到 Owner Character 广播 OnDamageTaken / OnDied。
+			// GetOwningActor() 是 ASC 的 OwnerActor（CharacterBase 构造器把 OwnerActor==self），
+			// 转 ADaMouCharacterBase 失败也无碍 — 非 Character 载体不广播事件，伤害仍生效。
+			if (ADaMouCharacterBase* OwnerChar = Cast<ADaMouCharacterBase>(GetOwningActor()))
+			{
+				AActor* Instigator = Data.EffectSpec.GetContext().GetOriginalInstigator();
+				// 实际造成的伤害（被 clamp 后）= OldHealth - 现 Health
+				const float ActualDamage = OldHealth - GetHealth();
+				OwnerChar->NotifyDamageTaken(ActualDamage, GetHealth(), Instigator);
+			}
 		}
 	}
 }

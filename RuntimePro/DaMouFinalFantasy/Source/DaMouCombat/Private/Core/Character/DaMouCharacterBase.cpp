@@ -2,6 +2,7 @@
 
 #include "Core/Character/DaMouCharacterBase.h"
 #include "Core/GAS/DaMouAttributeSet.h"
+#include "Core/Animation/DaMouPaperFlipbookComponent.h"
 #include "Foundation/DaMouLog.h"
 #include "AbilitySystemComponent.h"
 #include "GameplayAbilitySpec.h"
@@ -14,6 +15,7 @@ ADaMouCharacterBase::ADaMouCharacterBase()
 	// CDO 阶段创建：子对象生命周期与 Actor 绑定，避免运行时 NewObject + Outer 串错。
 	AbilitySystem = CreateDefaultSubobject<UAbilitySystemComponent>(TEXT("AbilitySystem"));
 	AttributeSet  = CreateDefaultSubobject<UDaMouAttributeSet>(TEXT("Attributes"));
+	PaperFlipbookComp = CreateDefaultSubobject<UDaMouPaperFlipbookComponent>(TEXT("PaperFlipbook"));
 
 	// 立即把 AttributeSet 注册到 ASC 的 SpawnedAttributes —— 必须在构造器里做，
 	// 不能延后到 BeginPlay：派生类或装备系统可能在 PostInitializeComponents
@@ -76,5 +78,41 @@ void ADaMouCharacterBase::BeginPlay()
 		}
 		UE_LOG(LogDaMouCombat, Verbose,
 			TEXT("%s: granted %d default abilities"), *GetName(), DefaultAbilities.Num());
+	}
+}
+
+void ADaMouCharacterBase::NotifyDamageTaken(float Amount, float NewHealth, AActor* DamageInstigator)
+{
+	// 0 / 负数（治疗或溢出 clamp）不广播 OnDamageTaken — Amount 语义是"实际造成的伤害"。
+	if (Amount > 0.f)
+	{
+		OnDamageTaken.Broadcast(Amount, DamageInstigator);
+	}
+
+	// 死亡判定：Health 归零 + 第一次。NewHealth 来自 AttributeSet PostGameplayEffectExecute
+	// 调用时已经 clamp 过 [0, MaxHealth]，所以 ≤ 0 实际就是 == 0。
+	if (!bDeathBroadcasted && NewHealth <= 0.f)
+	{
+		bDeathBroadcasted = true;
+		OnDied.Broadcast();
+		UE_LOG(LogDaMouCombat, Log, TEXT("%s: died (last damage %.1f from %s)"),
+			*GetName(), Amount,
+			DamageInstigator ? *DamageInstigator->GetName() : TEXT("null"));
+	}
+}
+
+void ADaMouCharacterBase::SetAnimState(EDaMouAnimState NewState, bool bForceRestart)
+{
+	if (PaperFlipbookComp)
+	{
+		PaperFlipbookComp->SetAnimState(NewState, bForceRestart);
+	}
+}
+
+void ADaMouCharacterBase::SetInCombat(bool bInCombat)
+{
+	if (PaperFlipbookComp)
+	{
+		PaperFlipbookComp->SetInCombat(bInCombat);
 	}
 }

@@ -6,6 +6,7 @@
 #include "GameFramework/Pawn.h"
 #include "Core/Character/DaMouEnemyCharacter.h"
 #include "Core/Controller/DaMouEnemyAIController.h"
+#include "Core/Combat/AI/DaMouCurrentTargetComponent.h"
 #include "AI/EnemyAIControllerTest.h"  // 测试派生 ADaMouTestEnemyAIController
 
 // DaMouAI 模块骨架 + ADaMouEnemyAIController 占位测试。
@@ -140,5 +141,65 @@ bool FDaMouEnemyAIControllerVirtualHookTest::RunTest(const FString& Parameters)
 	AICtrl->UnPossess();
 
 	World->DestroyWorld(false);
+	return true;
+}
+
+//-----------------------------------------------------------------------------
+// AC-4: Possess Character 后自动挂 UDaMouCurrentTargetComponent；UnPossess 清空
+//-----------------------------------------------------------------------------
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FDaMouEnemyAIControllerAutoTargetCompTest,
+	"DaMou.AI.EnemyAIController.AutoTargetComponent",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDaMouEnemyAIControllerAutoTargetCompTest::RunTest(const FString& Parameters)
+{
+	using namespace DaMouEnemyAITests;
+	FHarness H;
+	if (!TestTrue(TEXT("Setup"), H.Setup())) { return false; }
+
+	TestNull(TEXT("AC-4 Possess 前 Pawn 上无 TargetComponent"),
+		H.Char->FindComponentByClass<UDaMouCurrentTargetComponent>());
+
+	H.AICtrl->Possess(H.Char);
+	UDaMouCurrentTargetComponent* TargetComp = H.Char->FindComponentByClass<UDaMouCurrentTargetComponent>();
+	TestNotNull(TEXT("AC-4 Possess 后自动挂 TargetComponent"), TargetComp);
+
+	// 模拟 AI 设过目标，UnPossess 时应清空
+	TargetComp->SetCurrentTarget(H.Char);  // 自指无所谓，只验证清空
+	H.AICtrl->UnPossess();
+	TestNull(TEXT("AC-4 UnPossess 后 Target 被清空"),
+		TargetComp->GetCurrentTarget());
+
+	H.Teardown();
+	return true;
+}
+
+//-----------------------------------------------------------------------------
+// AC-5: 死了的角色不再决策（DebugTickDecision 直接返回 false）
+//-----------------------------------------------------------------------------
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FDaMouEnemyAIControllerDeadStopsTest,
+	"DaMou.AI.EnemyAIController.DeadStops",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDaMouEnemyAIControllerDeadStopsTest::RunTest(const FString& Parameters)
+{
+	using namespace DaMouEnemyAITests;
+	FHarness H;
+	if (!TestTrue(TEXT("Setup"), H.Setup())) { return false; }
+
+	H.AICtrl->Possess(H.Char);
+
+	// 模拟死亡
+	H.Char->NotifyDamageTaken(/*Amount=*/100.f, /*NewHealth=*/0.f, /*Instigator=*/nullptr);
+	TestTrue(TEXT("AC-5 IsDead=true"), H.Char->IsDead());
+
+	const bool bFired = H.AICtrl->DebugTickDecision(0.5f);
+	TestFalse(TEXT("AC-5 死了不再触发攻击"), bFired);
+	TestFalse(TEXT("AC-5 死了 HasTarget=false"), H.AICtrl->HasTarget());
+
+	H.AICtrl->UnPossess();
+	H.Teardown();
 	return true;
 }

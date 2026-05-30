@@ -16,6 +16,13 @@ void UDaMouParryComponent::OnParryWindowOpened(float WorldSeconds)
 	// 哨兵：窗口开启期间 End 暂设为 +∞，让 EvaluateParry 在 bWindowOpen=true
 	// 路径只看 Start。NotifyEnd 时才回填真正的 End。
 	WindowEndSec   = TNumericLimits<float>::Max();
+
+	// 窗口打开时立即处理缓冲输入
+	if (PendingParryInputTime > 0.f)
+	{
+		ProcessBufferedInput();
+	}
+
 	UE_LOG(LogDaMouCombat, Verbose, TEXT("Parry window opened at %.3fs"), WorldSeconds);
 }
 
@@ -23,6 +30,17 @@ void UDaMouParryComponent::OnParryWindowClosed(float WorldSeconds)
 {
 	bWindowOpen  = false;
 	WindowEndSec = WorldSeconds;
+
+	// 窗口关闭时清空缓冲输入
+	if (PendingParryInputTime > 0.f)
+	{
+		PendingParryInputTime = 0.f;
+		if (UWorld* W = GetWorld())
+		{
+			W->GetTimerManager().ClearTimer(ParryBufferTimerHandle);
+		}
+	}
+
 	UE_LOG(LogDaMouCombat, Verbose,
 		TEXT("Parry window closed at %.3fs (duration=%.3fs)"),
 		WorldSeconds, WorldSeconds - WindowStartSec);
@@ -68,32 +86,134 @@ void UDaMouParryComponent::RefreshConsecutive(float NowSec)
 	}
 }
 
+void UDaMouParryComponent::SetStunned(bool bStunned)
+{
+	if (bIsStunned == bStunned) { return; }
+	bIsStunned = bStunned;
+
+	// 硬直开始时清空缓冲输入
+	if (bIsStunned && PendingParryInputTime > 0.f)
+	{
+		PendingParryInputTime = 0.f;
+		if (UWorld* W = GetWorld())
+		{
+			W->GetTimerManager().ClearTimer(ParryBufferTimerHandle);
+		}
+	}
+
+	UE_LOG(LogDaMouCombat, Verbose, TEXT("[Parry] %s SetStunned(%s)"),
+		*GetOwner()->GetName(), bStunned ? TEXT("true") : TEXT("false"));
+}
+
+void UDaMouParryComponent::ProcessBufferedInput()
+{
+	if (PendingParryInputTime <= 0.f) { return; }
+
+	float BufferedInputTime = PendingParryInputTime;
+	PendingParryInputTime = 0.f;
+
+	if (UWorld* W = GetWorld())
+	{
+		W->GetTimerManager().ClearTimer(ParryBufferTimerHandle);
+	}
+
+	// 使用缓冲时间戳判定
+	const bool bSuccess = EvaluateParry(BufferedInputTime, BufferedInputTime);
+	if (bSuccess)
+	{
+		++ConsecutiveCount;
+		LastSuccessTimeSec = BufferedInputTime;
+		UE_LOG(LogDaMouCombat, Log,
+			TEXT("Parry SUCCESS (buffered input=%.3f, consecutive=%d)"),
+			BufferedInputTime, ConsecutiveCount);
+		OnParrySuccess.Broadcast();
+		OnConsecutiveBumped.Broadcast(ConsecutiveCount);
+	}
+	else
+	{
+		const int32 PrevCount = ConsecutiveCount;
+		ConsecutiveCount = 0;
+		UE_LOG(LogDaMouCombat, Verbose,
+			TEXT("Parry FAILED (buffered input=%.3f, combo broken from %d)"),
+			BufferedInputTime, PrevCount);
+		OnParryFailed.Broadcast();
+	}
+}
+
 void UDaMouParryComponent::OnParryInputStarted(float InputTimeSec, float NowSec)
 {
+	// 硬直期间忽略输入
+	if (bIsStunned)
+	{
+		UE_LOG(LogDaMouCombat, Verbose, TEXT("Parry input ignored (stunned)"));
+		return;
+	}
+
 	// 输入前先做一次超时刷新 — 避免上次成功后久未操作但 count 仍为 N 的情况
 	RefreshConsecutive(NowSec);
 
-	const bool bSuccess = EvaluateParry(InputTimeSec, NowSec);
-	if (bSuccess)
+	// 严苛模式：直接判定
+	if (bStrictMode)
+	{
+		const bool bSuccess = EvaluateParry(InputTimeSec, NowSec);
+		if (bSuccess)
+		{
+			++ConsecutiveCount;
+			LastSuccessTimeSec = NowSec;
+			UE_LOG(LogDaMouCombat, Log,
+				TEXT("Parry SUCCESS (strict, input=%.3f now=%.3f, consecutive=%d)"),
+				InputTimeSec, NowSec, ConsecutiveCount);
+			OnParrySuccess.Broadcast();
+			OnConsecutiveBumped.Broadcast(ConsecutiveCount);
+		}
+		else
+		{
+			const int32 PrevCount = ConsecutiveCount;
+			ConsecutiveCount = 0;
+			UE_LOG(LogDaMouCombat, Verbose,
+				TEXT("Parry FAILED (strict, input=%.3f now=%.3f, combo broken from %d)"),
+				InputTimeSec, NowSec, PrevCount);
+			OnParryFailed.Broadcast();
+		}
+		return;
+	}
+
+	// 非严苛模式：尝试立即判定，失败则缓冲
+	const bool bImmediateSuccess = EvaluateParry(InputTimeSec, NowSec);
+	if (bImmediateSuccess)
 	{
 		++ConsecutiveCount;
 		LastSuccessTimeSec = NowSec;
 		UE_LOG(LogDaMouCombat, Log,
-			TEXT("Parry SUCCESS (input=%.3f now=%.3f, consecutive=%d)"),
+			TEXT("Parry SUCCESS (immediate, input=%.3f now=%.3f, consecutive=%d)"),
 			InputTimeSec, NowSec, ConsecutiveCount);
 		OnParrySuccess.Broadcast();
 		OnConsecutiveBumped.Broadcast(ConsecutiveCount);
 	}
 	else
 	{
-		// 失败立即打断 combo — 即使在 timeout 内也应 reset，否则"窗口外瞎按键"
-		// 反而能保留连击不合理
-		const int32 PrevCount = ConsecutiveCount;
-		ConsecutiveCount = 0;
-		UE_LOG(LogDaMouCombat, Verbose,
-			TEXT("Parry FAILED (input=%.3f now=%.3f window=[%.3f,%.3f] open=%d, combo broken from %d)"),
-			InputTimeSec, NowSec, WindowStartSec, WindowEndSec,
-			bWindowOpen ? 1 : 0, PrevCount);
-		OnParryFailed.Broadcast();
+		// 缓冲输入，等待窗口打开
+		if (PendingParryInputTime <= 0.f)
+		{
+			PendingParryInputTime = InputTimeSec;
+			if (UWorld* W = GetWorld())
+			{
+				W->GetTimerManager().SetTimer(
+					ParryBufferTimerHandle,
+					this,
+					&UDaMouParryComponent::ProcessBufferedInput,
+					BufferDurationSec,
+					false);
+			}
+			UE_LOG(LogDaMouCombat, Verbose,
+				TEXT("Parry input buffered (input=%.3f, buffer=%.3fs)"),
+				InputTimeSec, BufferDurationSec);
+		}
+		else
+		{
+			// 已有待处理输入，忽略新输入（只处理第一次）
+			UE_LOG(LogDaMouCombat, Verbose,
+				TEXT("Parry input ignored (already has pending input)"));
+		}
 	}
 }

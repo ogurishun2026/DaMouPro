@@ -81,4 +81,13 @@ protected:
 	/** 严苛模式：true=要求 ParryComponent 存在 + 窗口内才 Apply GE；false=直接 Apply（debug 用）。 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "DaMou|Parry")
 	bool bRequireParryWindow = true;
+
+	/**
+	 * 弹反成功播放的蒙太奇（占位，可空）。
+	 *
+	 * 当前阶段：派生蓝图绑 AM_Player_Parry 后异步播放；nullptr 直接跳过。
+	 * 仅在 ParryWindow 命中后才播（区别于 Attack 一律播）。
+	 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "DaMou|Animation")
+	TObjectPtr<class UAnimMontage> ParrySuccessMontage = nullptr;
 };

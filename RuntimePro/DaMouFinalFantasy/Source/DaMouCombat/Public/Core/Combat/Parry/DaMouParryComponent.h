@@ -47,6 +47,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DaMou|Parry")
 	bool bStrictMode = true;
 
+	/**
+	 * 弹反缓冲时长（83ms，ADR-0003 §Buffer）。
+	 * 仅在 bStrictMode=false 时使用。
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DaMou|Parry", meta = (ClampMin = "0"))
+	float BufferDurationSec = 0.083f;
+
 	//~ 窗口生命周期（由 AnimNotify 调用，传入 World->GetTimeSeconds）
 	UFUNCTION(BlueprintCallable, Category = "DaMou|Parry")
 	void OnParryWindowOpened(float WorldSeconds);
@@ -57,6 +64,17 @@ public:
 	//~ 输入入口（由 EnhancedInput Started 调用）
 	UFUNCTION(BlueprintCallable, Category = "DaMou|Parry")
 	void OnParryInputStarted(float InputTimeSec, float NowSec);
+
+	/**
+	 * 设置硬直状态（Story-005 Input Integration）。
+	 * 硬直期间忽略弹反输入。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "DaMou|Parry")
+	void SetStunned(bool bStunned);
+
+	/** 获取当前是否处于硬直状态 */
+	UFUNCTION(BlueprintPure, Category = "DaMou|Parry")
+	bool IsStunned() const { return bIsStunned; }
 
 	/**
 	 * 纯逻辑入口（测试 + 业务复用）：返回是否判定为弹反成功。
@@ -128,4 +146,17 @@ private:
 
 	int32 ConsecutiveCount    = 0;
 	float LastSuccessTimeSec  = -TNumericLimits<float>::Max();
+
+	/** 是否处于硬直状态（硬直期间忽略弹反输入） */
+	UPROPERTY()
+	bool bIsStunned = false;
+
+	/** 缓冲的弹反输入时间戳（PendingParryInput > 0 表示有待处理） */
+	float PendingParryInputTime = 0.f;
+
+	/** 弹反缓冲 Timer Handle */
+	FTimerHandle ParryBufferTimerHandle;
+
+	/** 处理缓冲的弹反输入（由 Timer 或窗口打开时调用） */
+	void ProcessBufferedInput();
 };

@@ -228,3 +228,36 @@ bool FDaMouAbilityParryNullTargetTest::RunTest(const FString& Parameters)
 	H.Teardown();
 	return true;
 }
+
+//-----------------------------------------------------------------------------
+// AC-5: ParrySuccessMontage=nullptr 走命中路径不崩（确认 Montage 联动是占位安全的）
+//-----------------------------------------------------------------------------
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FDaMouAbilityParryNullMontageSafeTest,
+	"DaMou.Combat.GAS.AbilityParry.NullMontageSafe",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDaMouAbilityParryNullMontageSafeTest::RunTest(const FString& Parameters)
+{
+	using namespace DaMouAbilityParryTests;
+	FHarness H;
+	if (!TestTrue(TEXT("Setup"), H.Setup())) { return false; }
+
+	// 显式设 Montage=nullptr — 验证"占位字段没填"的运行时行为
+	UDaMouTestParryAbility* CDO = GetMutableDefault<UDaMouTestParryAbility>();
+	CDO->SetParrySuccessMontageForTest(nullptr);
+
+	const float Now = H.World->GetTimeSeconds();
+	H.ParryComp->OnParryWindowOpened(Now);
+
+	const float HpBefore = H.TargetSet->GetHealth();
+	const bool bActivated = H.TryActivate();
+	TestTrue(TEXT("AC-5 Activate 成功（null Montage 不阻塞）"), bActivated);
+
+	// 命中路径走完，应 Apply 反击 GE
+	const float HpAfter = H.TargetSet->GetHealth();
+	TestTrue(TEXT("AC-5 仍 Apply 反击 GE → HP 下降"), HpAfter < HpBefore);
+
+	H.Teardown();
+	return true;
+}

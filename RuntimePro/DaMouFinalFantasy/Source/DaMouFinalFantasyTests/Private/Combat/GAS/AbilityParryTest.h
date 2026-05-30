@@ -25,6 +25,7 @@ public:
 	void SetCounterBaseDamageForTest(float V) { CounterBaseDamage = V; }
 	void SetParryMultiplierForTest(float V)   { ParryMultiplier = V; }
 	void SetRequireParryWindowForTest(bool b) { bRequireParryWindow = b; }
+	void SetParrySuccessMontageForTest(class UAnimMontage* M) { ParrySuccessMontage = M; }
 };
 
 /**

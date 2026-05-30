@@ -13,6 +13,7 @@ public class DaMouCombat : ModuleRules
 			"Core",
 			"CoreUObject",
 			"Engine",
+			"Paper2D",
 			"GameplayAbilities",
 			"GameplayTags",
 			"GameplayTasks",
